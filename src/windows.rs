@@ -24,8 +24,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL, VK_LBUTTON, VK_MENU,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    GetClientRect, GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WS_CLIPCHILDREN, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 fn wide(s: &str) -> Vec<u16> {
@@ -187,7 +187,22 @@ impl WinShell {
         unsafe {
             SetWindowPos(self.hwnd, HWND_TOPMOST, x, g.top + top, w, h, SWP_NOACTIVATE);
         }
+        self.fill();
         self.clip();
+    }
+
+    /// The page always covers the whole inside of the window.
+    fn fill(&self) {
+        let mut c = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        unsafe {
+            GetClientRect(self.hwnd, &mut c);
+        }
+        if c.right > 0 && c.bottom > 0 {
+            let _ = self.webview.set_bounds(wry::Rect {
+                position: wry::dpi::PhysicalPosition::new(0, 0).into(),
+                size: wry::dpi::PhysicalSize::new(c.right as u32, c.bottom as u32).into(),
+            });
+        }
     }
 
     /// Only the part with content exists as a window: below it the game gets every click.
@@ -315,6 +330,9 @@ fn run() {
         // clicking the panel must never take the keyboard away from the game
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST) as isize);
+        // a plain popup: no resize frame, so the window is exactly as large as the page
+        SetWindowLongPtrW(hwnd, GWL_STYLE, (WS_POPUP | WS_CLIPCHILDREN) as isize);
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
     }
     let ipc_tx = tx.clone();
     let webview = wry::WebViewBuilder::new()
