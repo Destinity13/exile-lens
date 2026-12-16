@@ -1,0 +1,99 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libgtk-layer-shell-dev
+      - name: Tests
+        run: cargo test --release
+      - name: Build
+        run: cargo build --release
+      - name: Package
+        run: |
+          mkdir -p dist/ExileLens/lib
+          cp target/release/exile-lens dist/ExileLens/
+          cp -L /usr/lib/x86_64-linux-gnu/libgtk-layer-shell.so.0 dist/ExileLens/lib/
+          cp packaging/linux/install.sh README.md LICENSE THIRD-PARTY.md dist/ExileLens/
+          chmod 755 dist/ExileLens/exile-lens dist/ExileLens/install.sh
+          tar czf dist/ExileLens-linux-x64.tar.gz -C dist ExileLens
+          cp target/release/exile-lens dist/exile-lens-linux-x64
+          # the package itself must start and read an item
+          mkdir check && tar xzf dist/ExileLens-linux-x64.tar.gz -C check
+          check/ExileLens/exile-lens --version
+          check/ExileLens/exile-lens --parse-test < tests/items/rare.txt | grep -q '"Storm Loop"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/ExileLens-linux-x64.tar.gz
+            dist/exile-lens-linux-x64
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: cargo test --release
+      - name: Build
+        run: cargo build --release
+      - name: Start test
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:APPDATA "exile-lens\run.log"
+          Remove-Item $log -ErrorAction SilentlyContinue
+          $env:EXILE_LENS_DEBUG = "1"
+          $env:EXILE_LENS_SMOKE_ITEM = (Resolve-Path "tests\items\rare.txt").Path
+          $p = Start-Process -FilePath "target\release\exile-lens.exe" -PassThru
+          Start-Sleep -Seconds 20
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("smoke.png")
+          } catch { Write-Host "screenshot not possible: $_" }
+          $p.WaitForExit(40000) | Out-Null
+          if (-not $p.HasExited) { Write-Host "did not quit by itself"; $p.Kill(); exit 1 }
+          Write-Host "---- run.log ----"; Get-Content $log
+          if (-not (Select-String -Path $log -Pattern "page loaded" -Quiet)) { Write-Host "the page never loaded"; exit 1 }
+          if (Select-String -Path $log -Pattern "panicked" -Quiet) { Write-Host "crash in the log"; exit 1 }
+      - name: Name the file
+        shell: pwsh
+        run: Copy-Item target\release\exile-lens.exe exile-lens-windows-x64.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            exile-lens-windows-x64.exe
+            smoke.png
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          cp art/linux/ExileLens-linux-x64.tar.gz art/linux/exile-lens-linux-x64 art/windows/exile-lens-windows-x64.exe out/
+          cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Exile Lens $GITHUB_REF_NAME" --notes "Draft. Notes follow." *

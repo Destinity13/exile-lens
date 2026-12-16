@@ -1,0 +1,16 @@
+Item Class: Waystones
+Rarity: Rare
+Dread Pass
+Waystone (Tier 15)
+--------
+Waystone Tier: 15
+Revives Available: 0
+Monster Pack Size: +21% (augmented)
+Item Rarity: +52% (augmented)
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "x" (Tier: 1) }
+Monsters deal 35(30-39)% of Damage as Extra Fire
+{ Suffix Modifier "y" (Tier: 1) }
+Players have -10(-12--9)% to maximum Elemental Resistances

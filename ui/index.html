@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exile Lens</title>
+<style>
+/* The panel prefers Fontin when it is installed on this computer. Fontin may not be shipped
+   with other software, so the built-in typeface is Alegreya (SIL Open Font License). */
+@font-face { font-family: "Fontin SmallCaps"; src: local("Fontin SmallCaps"), url("fonts/caps.woff2") format("woff2"); }
+@font-face { font-family: "Fontin"; src: local("Fontin"), local("Fontin Regular"), url("fonts/text.woff2") format("woff2"); }
+@font-face { font-family: "Fontin"; font-style: italic; src: local("Fontin Italic"), url("fonts/text-italic.woff2") format("woff2"); }
+:root {
+  --abyss: #0e0c0a; --basalt: #1b1712; --basalt2: #231d16; --seam: #3a3025; --seam2: #2a231b;
+  --brass: #b8945a; --brass-hi: #e2c48a; --vellum: #e6d7b8; --text: #cfc1a5; --ash: #8f8371; --ash2: #62584a;
+  --magic: #8888ff; --rare: #ffff77; --unique: #af6025; --normal: #c8c8c8; --gem: #1ba29b; --currency: #aa9e82;
+  --mod: #8888ff; --frac: #a29162; --desec: #a77ad8; --rune: #6fb6d9; --impl: #8f8fcf;
+  --v-top: #f2c45a; --v-good: #8fc76f; --v-mid: #c99c4a; --v-weak: #786d5e;
+  --warn: #cf6a4f;
+}
+* { box-sizing: border-box; }
+body { padding: 18px; }
+html, body { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "dlig" 0; margin: 0; background: transparent; color: var(--text); font: 14px/1.4 "Fontin", Georgia, serif; user-select: none; -webkit-font-smoothing: antialiased; }
+.panel { width: 460px; position: relative; background: var(--abyss); border: 1px solid #000;
+  box-shadow: 0 0 0 1px var(--seam), 0 22px 60px rgba(0,0,0,.75); }
+/* thin brass frame inset, like the in-game windows */
+.panel::after { content: ""; position: absolute; inset: 3px; border: 1px solid rgba(184,148,90,.22); pointer-events: none; }
+
+nav { display: flex; background: #0a0807; border-bottom: 1px solid var(--seam); position: relative; z-index: 1; }
+nav button { all: unset; flex: 1; text-align: center; padding: 9px 0 8px; font: 14px "Fontin SmallCaps", serif; color: var(--ash); cursor: pointer; position: relative; }
+nav button + button { border-left: 1px solid #17120d; }
+nav button:hover { color: var(--text); }
+nav button.on { color: var(--brass-hi); background: linear-gradient(#1a140e, #0e0b08); }
+nav button.on::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; background: var(--brass); }
+nav button:focus-visible { outline: 1px solid var(--brass); outline-offset: -3px; }
+
+/* ---- item header modelled on the game's tooltip header ---- */
+.hdr { position: relative; text-align: center; padding: 12px 40px 10px; border-bottom: 1px solid var(--seam); }
+.hdr::before { content: ""; position: absolute; inset: 0; opacity: .9; background: radial-gradient(120% 90% at 50% -10%, var(--glow, rgba(255,255,119,.10)), transparent 70%); }
+.hdr > * { position: relative; }
+.hdr .nm { font: 21px/1.12 "Fontin SmallCaps", serif; color: var(--rc); }
+.hdr .bs { font: 16px/1.2 "Fontin SmallCaps", serif; color: var(--rc); opacity: .92; }
+.hdr .facts { margin-top: 6px; display: flex; justify-content: center; gap: 14px; font-size: 12.5px; color: var(--ash); }
+.hdr .facts b { color: var(--text); font-weight: normal; }
+.hdr .facts .bad { color: var(--warn); }
+.r-Rare { --rc: var(--rare); --glow: rgba(255,255,119,.10); } .r-Unique { --rc: var(--unique); --glow: rgba(175,96,37,.22); }
+.r-Magic { --rc: var(--magic); --glow: rgba(136,136,255,.14); } .r-Normal { --rc: var(--normal); --glow: rgba(200,200,200,.06); }
+.r-Currency { --rc: var(--currency); --glow: rgba(170,158,130,.12); } .r-Gem { --rc: var(--gem); --glow: rgba(27,162,155,.14); }
+
+section { padding: 12px 16px; border-bottom: 1px solid var(--seam2); }
+h2 { margin: 0 0 8px; font: 15px "Fontin SmallCaps", serif; color: var(--brass); display: flex; align-items: baseline; gap: 10px; }
+h2 small { margin-left: auto; font: 12px "Fontin", serif; color: var(--ash2); }
+
+/* ---- price ---- */
+.worth { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.worth .lead { font: italic 13px "Fontin", serif; color: var(--ash); }
+.worth .amt { font: 40px/1 "Fontin SmallCaps", serif; color: var(--vellum); letter-spacing: .5px; }
+.worth .amt .mny img { height: 34px; vertical-align: -6px; margin: 0 2px 0 6px; }
+.worth .amt .mny em { font-size: 18px; }
+.mny { white-space: nowrap; }
+img.ci { height: 1.35em; vertical-align: -0.38em; margin: 0 1px 0 3px; filter: drop-shadow(0 1px 1px #000); }
+.mny img.ci { height: 1.35em; vertical-align: -0.38em; margin: 0 1px 0 3px; filter: drop-shadow(0 1px 1px #000); }
+.mny em { font-style: normal; font-size: .82em; color: var(--brass); font-family: "Fontin SmallCaps", serif; }
+.hdr .art { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); max-height: 56px; max-width: 46px; opacity: .95; filter: drop-shadow(0 2px 3px #000); }
+.worth .alt { font-size: 12.5px; color: var(--ash); margin-top: 3px; }
+.trust { text-align: right; font-size: 12.5px; color: var(--ash); max-width: 170px; }
+.trust b { display: block; font: 15px "Fontin SmallCaps", serif; font-weight: normal; }
+.trust .high { color: var(--v-good); } .trust .medium { color: var(--v-mid); } .trust .low { color: var(--warn); }
+
+/* market strip: every listing as a tick on a log scale, our estimate as the band */
+.strip { position: relative; height: 46px; margin: 14px 2px 2px; }
+.strip .axis { position: absolute; left: 0; right: 0; top: 18px; height: 1px; background: var(--seam); }
+.strip .band { position: absolute; top: 9px; height: 19px; background: rgba(184,148,90,.13); border-left: 1px solid rgba(184,148,90,.5); border-right: 1px solid rgba(184,148,90,.5); }
+.strip .tk { position: absolute; top: 12px; width: 2px; height: 13px; margin-left: -1px; background: var(--brass-hi); }
+.strip .tk.out { background: none; border: 1px solid var(--warn); width: 5px; height: 5px; margin-left: -2px; top: 16px; border-radius: 50%; opacity: .8; }
+.strip .mk { position: absolute; top: 4px; width: 0; height: 29px; border-left: 2px solid var(--vellum); }
+.strip .lb .mny img.ci { height: 16px; vertical-align: -4px; }
+.strip .lb { position: absolute; top: 31px; font-size: 11.5px; color: var(--ash); transform: translateX(-50%); white-space: nowrap; }
+.strip .lb.l { transform: none; } .strip .lb.r { transform: translateX(-100%); }
+
+.acts { display: flex; gap: 6px; margin-top: 12px; }
+.acts button { all: unset; flex: 1; text-align: center; padding: 6px 0 5px; font: 13.5px "Fontin SmallCaps", serif; color: var(--vellum); cursor: pointer;
+  background: linear-gradient(#2a2117, #17120c); border: 1px solid #4a3b28; }
+.acts button:hover { border-color: var(--brass); }
+.acts button.on { border-color: var(--brass); color: var(--brass-hi); }
+.acts button:focus-visible { outline: 1px solid var(--brass-hi); }
+
+/* ---- modifiers ---- */
+.mod { display: grid; grid-template-columns: 18px 1fr auto; column-gap: 10px; row-gap: 5px; padding: 7px 0; }
+.mod + .mod { border-top: 1px solid #1f1913; }
+.af { font: 12px/18px "Fontin SmallCaps", serif; color: var(--ash2); text-align: center; }
+.af.pre { color: #c8ae78; } .af.suf { color: #a4b6c8; } .af.frac { color: var(--frac); } .af.desec { color: var(--desec); }
+.mt { color: var(--mod); font-size: 14.5px; line-height: 1.25; }
+.mod.impl .mt { color: var(--impl); } .mod.impl .cells i.cur { outline-color: #3a3328; } .mod.impl .cells i.cur::after { opacity: .55; } .mod.frac .mt { color: var(--frac); } .mod.desec .mt { color: var(--desec); } .mod.rune .mt { color: var(--rune); }
+.mt .why { display: block; font-size: 11.5px; color: var(--ash2); margin-top: 2px; }
+.mt .why.hot { color: var(--v-top); }
+.vd { font: 13.5px "Fontin SmallCaps", serif; text-align: right; white-space: nowrap; }
+.vd small { display: block; font: 11.5px "Fontin", serif; color: var(--ash2); }
+.v-top { color: var(--v-top); } .v-good { color: var(--v-good); } .v-mid { color: var(--v-mid); } .v-weak { color: var(--v-weak); }
+
+/* tier ladder: one cell per tier, worst on the left, best on the right */
+.ladder { grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; }
+.cells { flex: 1; display: flex; gap: 2px; height: 7px; }
+.cells i { flex: 1; background: #221c15; position: relative; }
+.cells i.got { background: #4a3d2a; }
+.cells i.cur { background: #2b2319; outline: 1px solid var(--vcol); }
+.cells i.cur::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--roll); background: var(--vcol); }
+.cells i.locked { background: repeating-linear-gradient(135deg, #1a1510 0 2px, #241d16 2px 4px); }
+.ladder .rg { font-size: 11.5px; color: var(--ash); min-width: 92px; text-align: right; }
+.ladder .rg b { color: var(--text); font-weight: normal; }
+
+.craft { margin-top: 10px; padding: 9px 11px; background: var(--basalt); border: 1px solid var(--seam2); }
+.craft .t { font: 13.5px "Fontin SmallCaps", serif; color: var(--brass-hi); }
+.craft p { margin: 3px 0 6px; font-size: 12.5px; color: var(--ash); }
+.craft ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.craft li { font-size: 12.5px; color: var(--mod); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.craft li em { font-style: normal; color: var(--ash2); margin-right: 5px; font-family: "Fontin SmallCaps", serif; }
+
+/* ---- listings ---- */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td { padding: 4px 0; border-top: 1px solid #1d1711; }
+td.p { color: var(--vellum); font-family: "Fontin SmallCaps", serif; width: 78px; }
+td.p { white-space: nowrap; } td.p .mny img.ci { height: 20px; vertical-align: -5px; }
+td.age { color: var(--ash); width: 70px; } td.who { color: var(--ash); }
+td.flag { color: var(--warn); font-size: 12px; text-align: right; }
+tr.out td.p, tr.out td.age, tr.out td.who { color: var(--ash2); text-decoration: line-through; text-decoration-color: rgba(207,106,79,.6); }
+
+.ninja svg { display: block; width: 100%; height: 56px; margin-top: 10px; }
+
+footer { display: flex; justify-content: space-between; gap: 10px; padding: 8px 16px 10px; font-size: 11.5px; color: var(--ash2); }
+footer b { color: var(--ash); font-weight: normal; }
+footer .mny img.ci { height: 17px; vertical-align: -4px; }
+footer > span > img.ci { height: 17px; vertical-align: -4px; }
+.legal { padding: 0 16px 10px; font: italic 10.5px "Fontin", serif; color: #4d4539; }
+
+.msg { padding: 26px 22px; text-align: center; }
+.msg .t { font: 18px "Fontin SmallCaps", serif; color: var(--vellum); }
+.msg p { margin: 6px 0 0; color: var(--ash); font-size: 13px; }
+.msg.err .t { color: var(--warn); }
+.seek { height: 1px; margin: 16px auto 0; width: 60%; background: linear-gradient(90deg, transparent, var(--brass), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: seek 1.1s ease-in-out infinite; }
+@keyframes seek { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) { .seek { animation: none; background-size: 100% 100%; } }
+
+/* ---- character ---- */
+.who-hdr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 16px 12px; border-bottom: 1px solid var(--seam);
+  background: radial-gradient(120% 120% at 0% 0%, rgba(184,148,90,.10), transparent 60%); }
+.who-hdr .n { font: 22px/1.1 "Fontin SmallCaps", serif; color: var(--vellum); }
+.who-hdr .c { color: var(--ash); font-size: 13px; }
+.who-hdr .lv { grid-row: 1 / 3; grid-column: 2; text-align: right; font: 34px/1 "Fontin SmallCaps", serif; color: var(--brass-hi); }
+.who-hdr .lv small { display: block; font: 12px "Fontin", serif; color: var(--ash); margin-top: 4px; }
+.xp { grid-column: 1 / 3; height: 3px; background: #241d15; margin-top: 8px; } .xp i { display: block; height: 100%; background: #8fc76f; }
+.resist { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--seam2); border: 1px solid var(--seam2); }
+.resist div { background: var(--basalt); text-align: center; padding: 7px 0 6px; font-size: 12px; color: var(--ash); }
+.resist b { display: block; font: 19px "Fontin SmallCaps", serif; font-weight: normal; }
+.resist .under b::after { content: " ▾"; font-size: 11px; color: var(--warn); }
+.fire b { color: #e0714f; } .cold b { color: #78b8e6; } .light b { color: #e7cf5a; } .chaos b { color: #c77ad8; }
+.note { margin-top: 9px; font-size: 13px; color: var(--text); padding-left: 10px; border-left: 2px solid var(--brass); }
+.gear { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--seam2); border: 1px solid var(--seam2); }
+.gear div { background: var(--basalt); padding: 6px 9px; display: grid; grid-template-columns: 1fr auto; }
+.gear .s { grid-column: 1 / 3; font-size: 11.5px; color: var(--ash2); }
+.gear .g { font: 14px "Fontin SmallCaps", serif; color: var(--rare); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gear .g.u { color: var(--unique); }
+.gear .w { color: var(--vellum); font-family: "Fontin SmallCaps", serif; padding-left: 8px; }
+.gear .up .s { color: var(--v-top); }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--seam2); border: 1px solid var(--seam2); }
+.stats3 div { background: var(--basalt); padding: 7px 10px; font-size: 12px; color: var(--ash); }
+.stats3 b { display: block; font: 19px "Fontin SmallCaps", serif; color: var(--vellum); font-weight: normal; }
+
+/* ---- market ---- */
+.search { display: flex; gap: 6px; padding: 12px 16px 8px; }
+.search input { flex: 1; background: #0b0907; border: 1px solid var(--seam); color: var(--vellum); font: 15px "Fontin", serif; padding: 7px 10px; outline: none; }
+.search input:focus { border-color: var(--brass); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px 10px; }
+.chips button { all: unset; cursor: pointer; font: 12.5px "Fontin SmallCaps", serif; color: var(--ash); padding: 2px 8px; border: 1px solid var(--seam2); }
+.chips button.on { color: var(--brass-hi); border-color: var(--brass); }
+.mk-list { max-height: 560px; overflow-y: auto; border-top: 1px solid var(--seam2); }
+.mk-list::-webkit-scrollbar { width: 8px; } .mk-list::-webkit-scrollbar-thumb { background: #2f261c; }
+.row { display: grid; grid-template-columns: 30px 1fr auto 58px 16px; align-items: center; gap: 10px; padding: 5px 16px; border-bottom: 1px solid #19140f; cursor: pointer; }
+.row:hover { background: #15110c; }
+.row img.it { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 1px 2px #000); }
+.row .n { color: var(--currency); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .n small { display: block; color: var(--ash2); font-size: 11.5px; }
+.row .pr { color: var(--vellum); font-family: "Fontin SmallCaps", serif; text-align: right; white-space: nowrap; }
+.row svg { width: 58px; height: 22px; display: block; }
+.row .st { color: var(--ash2); font-size: 14px; text-align: center; } .row .st.on { color: var(--v-top); }
+.up { color: var(--v-good); } .down { color: var(--warn); }
+.row .chg { font-size: 11.5px; text-align: right; }
+.empty { padding: 22px 16px; color: var(--ash); text-align: center; font-size: 13px; }
+
+/* ---- guide ---- */
+.zone { padding: 14px 16px 12px; border-bottom: 1px solid var(--seam); background: radial-gradient(120% 120% at 100% 0%, rgba(184,148,90,.10), transparent 60%); }
+.zone .z { font: 22px/1.1 "Fontin SmallCaps", serif; color: var(--vellum); }
+.zone .zl { color: var(--ash); font-size: 13px; margin-top: 3px; }
+.prog { display: flex; gap: 2px; margin-top: 10px; } .prog i { flex: 1; height: 5px; background: #241d15; } .prog i.done { background: #6d5a33; } .prog i.here { background: var(--brass-hi); }
+.exits { display: flex; flex-wrap: wrap; gap: 5px; } .exits span { padding: 3px 9px; background: var(--basalt); border: 1px solid var(--seam2); font-size: 13px; }
+.exits span.next { border-color: var(--brass); color: var(--brass-hi); }
+.advice { font-size: 13px; padding-left: 10px; border-left: 2px solid var(--v-good); color: var(--text); } .advice.warn { border-color: var(--warn); }
+
+/* ---- settings ---- */
+nav .grip { cursor: move; }
+.amt.unsure { color: var(--warn); }
+.unsure-note { margin-top: 10px; padding: 7px 10px; border: 1px solid var(--warn); color: var(--warn); font-size: 12.5px; background: rgba(207,106,79,.07); }
+.acts button.go { border-color: var(--warn); color: var(--warn); }
+.amt.wait { color: var(--ash2); animation: waitp 1s ease-in-out infinite alternate; }
+@keyframes waitp { from { opacity: .35; } to { opacity: 1; } }
+button.lnk { all: unset; color: var(--brass-hi); cursor: pointer; border-bottom: 1px solid var(--seam); }
+button.lnk:hover { border-color: var(--brass); }
+nav .cog { flex: 0 0 34px; font-family: "Fontin", serif; font-size: 16px; }
+.form { padding: 6px 16px 12px; }
+.form label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #1d1711; font-size: 13.5px; }
+.form label small { grid-column: 1 / 3; color: var(--ash2); font-size: 12px; margin-top: -4px; }
+.form select { -webkit-appearance: none; appearance: none; }
+.form input[type=text], .form input[type=password], .form select { background: #0b0907; border: 1px solid var(--seam); color: var(--vellum); font: 13.5px "Fontin", serif; padding: 4px 8px; width: 190px; }
+.form input::placeholder { color: var(--ash2); }
+.form input[type=range] { width: 190px; accent-color: var(--brass); }
+.form input[type=checkbox] { accent-color: var(--brass); width: 16px; height: 16px; }
+.connect { margin: 4px 16px 14px; padding: 12px; background: var(--basalt); border: 1px solid var(--seam2); font-size: 13px; color: var(--ash); }
+.connect b { display: block; font: 15px "Fontin SmallCaps", serif; color: var(--brass-hi); font-weight: normal; margin-bottom: 4px; }
+
+/* ---- waystone ---- */
+.danger { display: flex; align-items: center; justify-content: space-between; }
+.danger .lvl { font: 26px "Fontin SmallCaps", serif; }
+.d-safe { color: var(--v-good); } .d-caution { color: var(--v-mid); } .d-dangerous { color: #e08a4f; } .d-deadly { color: var(--warn); }
+.mapstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--seam2); border: 1px solid var(--seam2); margin-top: 10px; }
+.mapstats div { background: var(--basalt); padding: 6px 9px; font-size: 11.5px; color: var(--ash); }
+.mapstats b { display: block; font: 17px "Fontin SmallCaps", serif; color: var(--vellum); font-weight: normal; }
+.mod .flag-d { display: block; font-size: 11.5px; margin-top: 2px; }
+/* ---- trades / recent / compare ---- */
+.trade { padding: 8px 0; border-top: 1px solid #1f1913; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+.trade:first-of-type { border-top: 0; }
+.trade .it { color: var(--rare); font-family: "Fontin SmallCaps", serif; font-size: 14px; }
+.trade .by { font-size: 12px; color: var(--ash); }
+.trade .bt { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 4px; align-items: center; }
+.mini { all: unset; cursor: pointer; font: 12px "Fontin SmallCaps", serif; color: var(--vellum); padding: 3px 8px; background: linear-gradient(#2a2117, #17120c); border: 1px solid #4a3b28; }
+.mini:hover { border-color: var(--brass); } .mini.ok { color: var(--v-good); border-color: #3f6a35; }
+.recent { display: grid; grid-template-columns: 1fr auto; padding: 6px 0; border-top: 1px solid #1f1913; cursor: pointer; gap: 0 10px; }
+.recent:hover { background: #15110c; }
+.recent .n { font: 14px "Fontin SmallCaps", serif; } .recent .b { font-size: 12px; color: var(--ash); }
+.recent .p { grid-row: 1 / 3; grid-column: 2; align-self: center; color: var(--vellum); }
+.target { width: 54px; background: #0b0907; border: 1px solid var(--seam); color: var(--vellum); font: 12px "Fontin", serif; padding: 2px 4px; }
+.cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--seam2); border: 1px solid var(--seam2); }
+.cmp > div { background: var(--basalt); padding: 8px 10px; font-size: 12.5px; }
+.cmp .h { font: 14px "Fontin SmallCaps", serif; color: var(--rare); margin-bottom: 4px; }
+.cmp .better { color: var(--v-good); } .cmp .worse { color: var(--warn); } .cmp .same { color: var(--ash); }
+
+/* ---- highlights: the panel lights up when an item is special ---- */
+.panel.hl { --hl: #e2c48a; }
+.panel.hl-value { --hl: #f2c45a; } .panel.hl-top { --hl: #c77ad8; } .panel.hl-craft { --hl: #6fd0b0; } .panel.hl-deadly { --hl: #e0553a; }
+.panel.hl { box-shadow: 0 0 0 1px var(--hl), 0 0 26px -4px var(--hl), 0 22px 60px rgba(0,0,0,.75); animation: hlpulse 1.6s ease-out 1; }
+@keyframes hlpulse { 0% { box-shadow: 0 0 0 1px var(--hl), 0 0 0 0 var(--hl); } 35% { box-shadow: 0 0 0 1px var(--hl), 0 0 46px 6px var(--hl); } 100% { box-shadow: 0 0 0 1px var(--hl), 0 0 26px -4px var(--hl), 0 22px 60px rgba(0,0,0,.75); } }
+@media (prefers-reduced-motion: reduce) { .panel.hl { animation: none; } }
+.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 16px 9px; border-bottom: 1px solid var(--seam2); background: #0c0a08; }
+.badge { font: 13px "Fontin SmallCaps", serif; padding: 3px 10px 2px; border: 1px solid var(--bc); color: var(--bc); background: color-mix(in srgb, var(--bc) 9%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--bc) 60%, transparent); }
+.b-value { --bc: #f2c45a; } .b-top { --bc: #c77ad8; } .b-craft { --bc: #6fd0b0; } .b-deadly { --bc: #e0553a; } .b-rare { --bc: #78b8e6; } .b-unsure { --bc: #cf6a4f; }
+.mod.t1 .mt { text-shadow: 0 0 10px rgba(199,122,216,.55); }
+.mod.t1 .af { color: #c77ad8; }
+</style>
+</head>
+<body>
+<div class="panel" id="app"></div>
+<script>
+"use strict";
+const app = document.getElementById("app");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const send = (m) => { try { window.ipc.postMessage(JSON.stringify(m)); } catch (e) { console.log("ipc", m); } };
+const CUR = { exalted: "ex", divine: "div", chaos: "c" };
+let state = { tab: "price", data: null, pinned: false };
+let ICONS = {};
+function ico(id) { const i = ICONS[id]; return i ? `<img class="ci" src="${esc(i.url)}" alt="" title="${esc(i.name)}">` : ""; }
+function mny(ex, div) { const [n, u] = money(ex, div, true); if (n === "–") return n; return `<span class="mny">${n}${ico(u === "div" ? "divine" : "exalted")}<em>${u}</em></span>`; }
+function raw(amount, cur) { return `<span class="mny">${esc(+(+amount).toFixed(2))}${ico(cur)}<em>${esc(CUR[cur] || cur)}</em></span>`; }
+
+function money(ex, div, parts) {
+  if (ex == null || !isFinite(ex)) return parts ? ["–", ""] : "–";
+  let n, u;
+  if (div && ex >= div * 0.95) { n = ex / div; u = "div"; } else { n = ex; u = "ex"; }
+  const s = n >= 100 ? Math.round(n).toLocaleString("en") : n >= 10 ? n.toFixed(0) : n >= 1 ? n.toFixed(1).replace(/\.0$/, "") : n.toFixed(2);
+  return parts ? [s, u] : `${s} ${u}`;
+}
+function ago(h) { if (h < 1) return `${Math.max(1, Math.round(h * 60))} min`; if (h < 48) return `${Math.round(h)} h`; return `${Math.round(h / 24)} days`; }
+
+/* Is the roll good? Tier position relative to the tiers that exist on this base (70 %) plus
+   where the value sits inside its tier range (30 %). */
+function verdict(m) {
+  if (m.tier == null && m.roll_pct == null) return null;
+  const tc = m.tier_count || null;
+  const tq = m.tier == null ? 0.5 : tc ? 1 - (m.tier - 1) / Math.max(1, tc - 1) : Math.max(0, 1 - (m.tier - 1) / 7);
+  const rq = m.roll_pct == null ? 0.5 : m.roll_pct / 100;
+  const s = m.tier == null ? rq : tq * 0.7 + rq * 0.3;
+  if (s >= 0.88) return { word: "Excellent", cls: "top" };
+  if (s >= 0.68) return { word: "Good", cls: "good" };
+  if (s >= 0.45) return { word: "Average", cls: "mid" };
+  return { word: "Weak", cls: "weak" };
+}
+
+function ladder(m, v) {
+  const tc = m.tier_count;
+  if (!tc || m.tier == null) {
+    if (m.roll_pct == null) return "";
+    return `<div class="ladder"><div class="cells"><i class="cur" style="--roll:${m.roll_pct.toFixed(0)}%;--vcol:var(--v-${v.cls})"></i></div><span class="rg"><b>${Math.round(m.roll_pct)}%</b> of ${esc(m.range || "range")}</span></div>`;
+  }
+  let cells = "";
+  for (let pos = 1; pos <= tc; pos++) {           // pos 1 = worst tier (left)
+    const tier = tc - pos + 1;
+    const locked = m.best_at_ilvl && tier < m.best_at_ilvl;
+    const cls = tier === m.tier ? "cur" : tier > m.tier ? "got" : locked ? "locked" : "";
+    const st = tier === m.tier ? ` style="--roll:${(m.roll_pct ?? 100).toFixed(0)}%;--vcol:var(--v-${v.cls})"` : "";
+    cells += `<i class="${cls}"${st}></i>`;
+  }
+  const roll = m.roll_pct != null ? `<b>${Math.round(m.roll_pct)}%</b> of ${esc(m.range || "")}` : "";
+  return `<div class="ladder"><div class="cells" title="Tier ${m.tier} of ${tc}${m.best_at_ilvl ? `, best possible at this item level: tier ${m.best_at_ilvl}` : ""}">${cells}</div><span class="rg">${roll}</span></div>`;
+}
+
+function nav() {
+  const t = [["price", "Price"], ["market", "Market"], ["char", "Character"], ["guide", "Guide"]];
+  return `<nav>${t.map(([id, n]) => `<button class="${state.tab === id ? "on" : ""}" data-tab="${id}">${n}</button>`).join("")}<button class="cog ${state.tab === "settings" ? "on" : ""}" data-tab="settings" title="Settings" aria-label="Settings">⚙</button><button class="cog grip" data-grip title="Hold and drag to move the panel" aria-label="Move panel">✥</button><button class="cog" data-act="close" title="Close" aria-label="Close">✕</button></nav>`;
+}
+
+function header(it) {
+  const facts = [];
+  if (it.item_level) facts.push(`Item level <b>${it.item_level}</b>`);
+  if (it.quality) facts.push(`Quality <b>+${it.quality}%</b>`);
+  if (it.sockets) facts.push(`<b>${it.sockets}</b> socket${it.sockets > 1 ? "s" : ""}`);
+  if (it.stack_size) facts.push(`Stack <b>${it.stack_size}</b>`);
+  if (it.corrupted) facts.push(`<span class="bad">Corrupted</span>`);
+  if (it.unidentified) facts.push(`<span class="bad">Unidentified</span>`);
+  const r = it.item_class && it.item_class.includes("Gem") ? "Gem" : it.rarity;
+  const art = state.data && state.data.item_icon ? `<img class="art" src="${esc(state.data.item_icon)}" alt="">` : "";
+  return `<div class="hdr r-${esc(r)}">${art}<div class="nm">${esc(it.name)}</div>${it.name !== it.base_type ? `<div class="bs">${esc(it.base_type)}</div>` : ""}${facts.length ? `<div class="facts">${facts.map((f) => `<span>${f}</span>`).join("")}</div>` : ""}</div>`;
+}
+
+function strip(d) {
+  const e = d.estimate, ls = (d.listings || []).filter((l) => l.exalted > 0);
+  if (!e || ls.length < 2) return "";
+  const kept = ls.filter((l) => l.kept).map((l) => l.exalted);
+  const vals = (kept.length >= 2 ? kept : ls.map((l) => l.exalted)).concat([e.fast, e.high]);
+  const lo = Math.log(Math.min(...vals) * 0.85), hi = Math.log(Math.max(...vals) * 1.12);
+  const x = (v) => (Math.min(100, Math.max(0, (Math.log(v) - lo) / Math.max(hi - lo, 1e-6) * 100))).toFixed(2);
+  const ticks = ls.map((l) => `<i class="tk${l.kept ? "" : " out"}" style="left:${x(l.exalted)}%" title="${esc(money(l.exalted, d.div_in_ex))}${l.kept ? "" : ": " + esc(l.reason)}"></i>`).join("");
+  const minv = Math.min(...vals) , maxv = Math.max(...(kept.length >= 2 ? kept : vals));
+  return `<div class="strip"><div class="axis"></div><div class="band" style="left:${x(e.fast)}%;width:${(x(e.high) - x(e.fast)).toFixed(2)}%"></div>${ticks}<div class="mk" style="left:${x(e.fair)}%"></div>
+    <span class="lb l" style="left:0">${mny(minv, d.div_in_ex)}</span><span class="lb" style="left:${x(e.fair)}%">sell for</span><span class="lb r" style="left:100%">${mny(maxv, d.div_in_ex)}</span></div>`;
+}
+
+function trustText(e) {
+  const kept = e.n;
+  if (e.confidence === "high") return [`Solid estimate`, `${kept} sellers agree closely`];
+  if (e.confidence === "medium") return [`Rough estimate`, `${kept} comparable listings, prices spread`];
+  return [`Uncertain`, kept < 5 ? `only ${kept} comparable listing${kept === 1 ? "" : "s"}` : `prices spread widely`];
+}
+
+function estimateSec(d) {
+  const e = d.estimate, div = d.div_in_ex, [tw, tr] = trustText(e);
+  return `<section><h2>Price<small>live, ${d.total} listed</small></h2>
+      <div class="worth"><div><div class="lead">${e.confidence === "low" ? "Rough guess" : "Sells for about"}</div><div class="amt${e.confidence === "low" ? " unsure" : ""}">${e.confidence === "low" ? "~" : ""}${mny(e.fair, div)}</div>
+      <div class="alt">Quick sale ${mny(e.fast, div)}, patient ${mny(e.high, div)}</div></div>
+      <div class="trust"><b class="${e.confidence}">${tw}</b>${tr}</div></div>${strip(d)}
+      ${e.confidence === "low" ? `<div class="unsure-note">Too few comparable offers for an exact price. Check the real market before you sell.</div>` : ""}
+      <div class="acts"><button data-act="open" class="${e.confidence === "low" ? "go" : ""}">${e.confidence === "low" ? "Check on trade site" : "Open trade site"}</button>${d.kind === "eval" ? `<button data-act="analyze" class="${state.weighing ? "on" : ""}">${state.weighing ? (state.weighing.finished ? "Values shown below" : `Checking modifier ${state.weighing.done + 1}\u2026`) : "Value per modifier"}</button>` : ""}<button data-act="pin" class="${state.pinned ? "on" : ""}">${state.pinned ? "Pinned" : "Pin"}</button></div></section>`;
+}
+function scoreLine(d) {
+  const sc = d.score; if (sc == null) return "";
+  const v = sc >= 85 ? ["Excellent rolls", "top"] : sc >= 65 ? ["Good rolls", "good"] : sc >= 45 ? ["Average rolls", "mid"] : ["Weak rolls", "weak"];
+  return `<section style="padding:9px 16px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font:15px 'Fontin SmallCaps',serif;color:var(--brass)">Roll quality</span><span><b style="font:20px 'Fontin SmallCaps',serif;color:var(--vellum);font-weight:normal">${Math.round(sc)}</b><span style="color:var(--ash)"> / 100 </span><span class="v-${v[1]}" style="font-family:'Fontin SmallCaps',serif">${v[0]}</span></span></div></section>`;
+}
+function renderPrice(d) {
+  if (d.kind === "error" && !d.item) return nav() + msg("Price check failed", d.note, true) + recentList() + foot(d);
+  if (d.item && /Waystone|Tablet/.test(d.item.item_class || "")) return renderWaystone(d);
+  const it = d.item, div = d.div_in_ex;
+  let price = "";
+  if (d.kind === "ninja" && d.ninja) {
+    const n = d.ninja, ch = n.change7d;
+    price = `<section class="ninja"><h2>Price<small>poe.ninja exchange</small></h2>
+      <div class="worth"><div><div class="lead">${it.stack_size > 1 ? "Each" : "Worth"}</div><div class="amt">${mny(n.exalted, div)}</div>
+      <div class="alt">${it.stack_size > 1 ? `Stack of ${it.stack_size}: ${mny(n.exalted * it.stack_size, div)}` : ""}${n.divine >= 0.95 ? ` ${it.stack_size > 1 ? "(" : ""}1 ${ico("divine")} = ${raw(Math.round(n.exalted), "exalted")}${it.stack_size > 1 ? ")" : ""}` : ""}</div></div>
+      <div class="trust"><b class="high">Exchange rate</b>${ch != null ? `${ch >= 0 ? "Up" : "Down"} ${Math.abs(ch).toFixed(1)}% this week` : ""}</div></div>${spark(n.sparkline)}${histChart(d.history, div)}</section>`;
+  } else if (d.kind === "unique" && d.ninja) {
+    const n = d.ninja, ch = n.change7d;
+    price = `<section><h2>Price<small>poe.ninja, ${n.listings} listed</small></h2>
+      <div class="worth"><div><div class="lead">Worth about</div><div class="amt">${mny(n.exalted, div)}</div><div class="alt">${n.corrupted ? "Corrupted version" : "Uncorrupted"}${n.base ? `, ${esc(n.base)}` : ""}</div></div>
+      <div class="trust"><b class="${n.listings >= 10 ? "high" : n.listings >= 4 ? "medium" : "low"}">${n.listings >= 10 ? "Steady market" : n.listings >= 4 ? "Thin market" : "Rare on the market"}</b>${ch != null ? `${ch >= 0 ? "Up" : "Down"} ${Math.abs(ch).toFixed(1)}% this week` : ""}</div></div>
+      ${spark(n.sparkline)}${histChart(d.history, div)}${d.pending ? `<div class="alt" style="margin-top:8px;color:var(--ash)">Checking live offers\u2026</div>` : !d.estimate && d.update && d.note ? `<div class="alt" style="margin-top:8px;color:var(--ash)">${esc(d.note)}</div>` : ""}${d.estimate ? `<div class="alt" style="margin-top:8px;color:var(--ash)">Live offers right now: about ${mny(d.estimate.fair, div)} (${d.estimate.n} offers)</div>` : ""}
+      <div class="acts"><button data-act="open">Trade site</button>${d.estimate ? `<button data-act="analyze" class="${state.weighing ? "on" : ""}">${state.weighing ? (state.weighing.finished ? "Values shown below" : `Checking modifier ${state.weighing.done + 1}\u2026`) : "Value per modifier"}</button>` : ""}<button data-act="pin" class="${state.pinned ? "on" : ""}">${state.pinned ? "Pinned" : "Pin"}</button></div></section>`;
+  } else if (d.kind === "eval" && d.estimate) {
+    // the price always comes first, everything else below it
+    price = estimateSec(d) + scoreLine(d);
+  } else if (d.kind === "eval" && d.pending) {
+    price = `<section><h2>Price<small>live offers</small></h2>
+      <div class="worth"><div><div class="lead">Sells for about</div><div class="amt wait">\u2026</div><div class="alt">Checking live offers</div></div><div class="trust"></div></div>
+      <div class="acts"><button data-act="open">Open trade site</button><button data-act="pin" class="${state.pinned ? "on" : ""}">${state.pinned ? "Pinned" : "Pin"}</button></div></section>` + scoreLine(d);
+  } else if (d.kind === "eval" && d.score == null && !(d.mods || []).length) {
+    price = `<section><h2>Price</h2><div class="msg" style="padding:6px 0 2px"><p>${esc(d.note || "No price data for this item yet.")}</p></div>${d.url ? `<div class="acts"><button data-act="open">Search on trade site</button></div>` : ""}</section>`;
+  } else if (d.kind === "eval") {
+    // no live price (search off, paused by the trade site limit, or nothing comparable listed)
+    const off = !d.note, cool = /cooling down|busy/i.test(d.note || "");
+    price = `<section><h2>Price<small>${off ? "live search off" : cool ? "paused" : "no live price"}</small></h2>
+      <div class="${off ? "alt" : "unsure-note"}" style="${off ? "color:var(--ash)" : "margin-top:0"}">${off ? "Live trade search is off. Open the same search on the official trade site." : cool ? `The trade site limits how many searches it answers. ${esc(d.note)}. Rolls and tiers below are not affected.` : esc(d.note)}</div>
+      <div class="acts"><button data-act="open" class="${off ? "" : "go"}">${off ? "Search on trade site" : "Check on trade site"}</button><button data-act="pin" class="${state.pinned ? "on" : ""}">${state.pinned ? "Pinned" : "Pin"}</button></div></section>` + scoreLine(d);
+  } else {
+    price = `<section><h2>Price</h2><div class="msg" style="padding:6px 0 2px"><p>${esc(d.note || "No price data for this item.")}</p></div>${d.url ? `<div class="acts"><button data-act="open">Search on trade site</button></div>` : ""}</section>`;
+  }
+  const mods = (d.mods || []).filter((m) => m.kind !== "Enchant");
+  const rows = mods.map((m) => {
+    const v = verdict(m);
+    const af = m.kind === "Implicit" ? ["", "impl"] : m.kind === "Fractured" ? ["F", "frac"] : m.kind === "Desecrated" ? ["D", "desec"] : m.kind === "Rune" ? ["R", "rune"] : m.affix === "prefix" ? ["P", "pre"] : m.affix === "suffix" ? ["S", "suf"] : ["", ""];
+    const rowCls = { Implicit: "impl", Fractured: "frac", Desecrated: "desec", Rune: "rune" }[m.kind] || "";
+    let why = "";
+    if (m.impact) why = `<span class="why hot">${esc(m.impact)}</span>`;
+    else if (m.dropped) why = `<span class="why">Barely affects the price</span>`;
+    else if (m.note) why = `<span class="why">${esc(m.note)}</span>`;
+    else if (m.best_at_ilvl && m.tier && m.tier > m.best_at_ilvl && m.tier_count) why = "";
+    const vd = v ? `<div class="vd v-${v.cls}">${v.word}${m.tier != null ? `<small>Tier ${m.tier}${m.tier_count ? ` of ${m.tier_count}` : ""}</small>` : ""}</div>` : `<div></div>`;
+    return `<div class="mod ${rowCls}${m.tier === 1 && m.kind !== "Implicit" ? " t1" : ""}"><div class="af ${af[1]}" title="${af[1] === "pre" ? "Prefix" : af[1] === "suf" ? "Suffix" : ""}">${af[0]}</div><div class="mt">${esc(m.text)}${why}</div>${vd}${v ? ladder(m, v) : ""}</div>`;
+  }).join("");
+  let craft = "";
+  const s = d.summary;
+  if (s && (s.open_prefix > 0 || s.open_suffix > 0)) {
+    const open = [s.open_prefix ? `${s.open_prefix} prefix` : "", s.open_suffix ? `${s.open_suffix} suffix` : ""].filter(Boolean).join(" and ");
+    const list = (s.possible || []).map((p) => `<li title="${esc(p.text)}"><em>${p.affix === "prefix" ? "P" : "S"}</em>${esc(p.text.replace(/\((\d+)-(\d+)\)/g, "$2"))}</li>`).join("");
+    craft = `<div class="craft"><div class="t">Room to craft: ${open} open</div><p>Most likely outcomes of adding a modifier at this item level, best tier shown:</p><ul>${list}</ul></div>`;
+  }
+  const rated = mods.map(verdict).filter(Boolean), good = rated.filter((v) => v.cls === "top" || v.cls === "good").length;
+  const modsSec = mods.length ? `<section><h2>Modifiers<small>${rated.length ? `${good} of ${rated.length} rolled well` : ""}</small></h2>${rows}${craft}</section>` : "";
+  const ls = (d.listings || []).slice(0, 10).map((l) => `<tr class="${l.kept ? "" : "out"}"><td class="p">${raw(l.amount, l.currency)}</td><td class="age">${ago(l.age_hours)}</td><td class="who">${esc(l.account.replace(/#\d+$/, ""))}</td><td class="flag">${l.kept ? "" : esc(l.reason)}</td></tr>`).join("");
+  const filtered = (d.listings || []).filter((l) => !l.kept).length;
+  const lsSec = ls ? `<section><h2>Current offers<small>${d.total ? `${d.total} online, ` : ""}${filtered ? `${filtered} ignored` : "cheapest first"}</small></h2><table>${ls}</table></section>` : "";
+  const hl = highlights(d); state.glow = hl.map((x) => x[0]);
+  return nav() + header(it) + badges(hl) + price + compareSec(d) + modsSec + lsSec + foot(d);
+}
+
+let FOOT = { league: "", div: 0 };
+function foot(d) {
+  if (d && d.league) FOOT.league = d.league; if (d && d.div_in_ex) FOOT.div = d.div_in_ex;
+  d = { league: FOOT.league, div_in_ex: FOOT.div };
+  return `<footer><span>League <b>${esc(d && d.league || "–")}</b></span><span>1 ${ico("divine")} = <b>${d && d.div_in_ex ? raw(Math.round(d.div_in_ex), "exalted") : "?"}</b></span><span>Alt+E or ✕ closes</span></footer>${ABOUT.update && (ABOUT.update.status === "ready" || ABOUT.update.status === "available") && state.tab !== "settings" ? `<div class="legal" style="color:var(--brass)">${updateLine()}</div>` : ""}
+  <div class="legal">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div>`;
+}
+function msg(t, p, err) { return `<div class="msg${err ? " err" : ""}"><div class="t">${esc(t)}</div>${p ? `<p>${esc(p)}</p>` : ""}${err ? "" : '<div class="seek"></div>'}</div>`; }
+
+function histChart(series, div) {
+  if (!series || series.length < 2) return `<div class="alt" style="color:var(--ash2);font-size:12px;margin-top:8px">Your own price history starts now: Exile Lens saves a point every hour while it runs.</div>`;
+  const w = 428, h = 70, t0 = series[0][0], t1 = series[series.length - 1][0], ys = series.map((p) => p[1]), mn = Math.min(...ys), mx = Math.max(...ys);
+  const P = series.map(([t, v]) => [(t - t0) / Math.max(1, t1 - t0) * w, h - 14 - (v - mn) / Math.max(mx - mn, 1e-9) * (h - 24)]);
+  const line = P.map((p, k) => `${k ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  const d = (t) => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const ex = (v) => mny(v * (div || 0), div);
+  const days = Math.max(1, Math.round((t1 - t0) / 86400));
+  return `<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ash)"><span>Your history, ${days} day${days > 1 ? "s" : ""}</span><span>low ${ex(mn)} · high ${ex(mx)}</span></div>
+    <svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;height:${h}px"><path d="${line} L${w},${h - 10} L0,${h - 10} Z" fill="rgba(184,148,90,.07)"/><path d="${line}" fill="none" stroke="#e2c48a" stroke-width="1.4"/>
+    <text x="0" y="${h - 1}" fill="#62584a" font-size="10">${d(t0)}</text><text x="${w}" y="${h - 1}" fill="#62584a" font-size="10" text-anchor="end">${d(t1)}</text></svg></div>`;
+}
+function spark(data) {
+  const pts = (data || []).map((v, i) => [i, v]).filter((p) => p[1] != null);
+  if (pts.length < 2) return "";
+  const ys = pts.map((p) => p[1]), mn = Math.min(...ys), mx = Math.max(...ys), w = 428, h = 52;
+  const P = pts.map(([i, v]) => [i / (data.length - 1) * w, h - 6 - (v - mn) / Math.max(mx - mn, 1e-9) * (h - 14)]);
+  const line = P.map((p, k) => `${k ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  const last = P[P.length - 1];
+  return `<svg viewBox="0 0 ${w} ${h}" aria-label="Price over the last 7 days"><path d="${line} L${w},${h} L0,${h} Z" fill="rgba(184,148,90,.08)"/><path d="${line}" fill="none" stroke="#b8945a" stroke-width="1.5"/><circle cx="${last[0]}" cy="${last[1]}" r="2.5" fill="#e2c48a"/></svg>`;
+}
+
+function renderChar(c) {
+  const res = [["fire", "Fire"], ["cold", "Cold"], ["light", "Lightning"], ["chaos", "Chaos"]].map(([k, n], i) => `<div class="${k}${i < 3 && c.res[i] < 75 ? " under" : ""}"><b>${c.res[i]}%</b>${n}</div>`).join("");
+  const gear = c.slots.map((s) => `<div class="${s.up ? "up" : ""}"><span class="s">${esc(s.slot)}${s.up ? ", upgrade available" : ""}</span><span class="g ${s.unique ? "u" : ""}">${esc(s.name)}</span><span class="w">${esc(s.value)}</span></div>`).join("");
+  return nav() + `<div class="who-hdr"><div class="n">${esc(c.name)}</div><div class="lv">${c.level}<small>${esc(c.xph)} per hour</small></div><div class="c">${esc(c.cls)}, ${esc(c.zone)}</div><div class="xp"><i style="width:${c.xp}%"></i></div></div>
+  <section><h2>Resistances<small>cap 75%</small></h2><div class="resist">${res}</div><div class="note">${esc(c.tip)}</div></section>
+  <section><h2>Equipment<small>worth ${esc(c.total)}</small></h2><div class="gear">${gear}</div></section>
+  <section><h2>This session</h2><div class="stats3"><div><b>${esc(c.session.time)}</b>played</div><div><b>${esc(c.session.loot)}</b>looted</div><div><b>${esc(c.session.maps)}</b>maps per hour</div></div></section>` + foot({ league: c.league, div_in_ex: c.div });
+}
+
+
+
+
+/* What makes this item stand out? Colours: gold = valuable, violet = top rolls,
+   green = great crafting base, red = deadly map, blue = scarce on the market. */
+function highlights(d) {
+  const out = [], it = d.item || {}, div = d.div_in_ex || 0;
+  const val = d.estimate ? d.estimate.fair : d.ninja ? d.ninja.exalted : null;
+  if (val != null && div && val >= div) out.push(["value", val >= div * 50 ? "Very valuable" : "Valuable"]);
+  const mods = (d.mods || []).filter((m) => m.tier != null && m.kind !== "Implicit");
+  const t1 = mods.filter((m) => m.tier === 1 && (m.roll_pct ?? 0) >= 80).length;
+  if (d.score != null && d.score >= 85) out.push(["top", "Top-tier rolls"]);
+  else if (t1 >= 2) out.push(["top", `${t1} perfect tier 1 rolls`]);
+  const s = d.summary;
+  if (s && (s.open_prefix + s.open_suffix) > 0 && d.score != null && d.score >= 65 && !it.corrupted) out.push(["craft", "Great crafting base"]);
+  if (d.kind === "unique" && d.ninja && d.ninja.listings > 0 && d.ninja.listings < 4) out.push(["rare", "Rarely listed"]);
+  if (d.kind === "eval" && d.estimate && d.estimate.confidence === "low") out.push(["unsure", "Uncertain price"]);
+  return out;
+}
+/* A short, quiet sound for special items, made here (no sound files). One per kind. */
+let AC = null;
+const TUNES = {
+  jackpot: { wave: "sine", notes: [[659.3, 0], [830.6, 0.09], [987.8, 0.18], [1318.5, 0.27]], len: 0.9 },
+  value: { wave: "sine", notes: [[659.3, 0], [987.8, 0.11]], len: 0.6 },
+  top: { wave: "triangle", notes: [[880, 0], [1318.5, 0.02]], len: 0.7 },
+  craft: { wave: "triangle", notes: [[523.3, 0], [659.3, 0.1]], len: 0.35 },
+  rare: { wave: "sine", notes: [[1174.7, 0]], len: 0.5 },
+  deadly: { wave: "sawtooth", notes: [[196, 0], [185, 0.14]], len: 0.4 },
+};
+function chime(kind) {
+  const vol = SET && SET.sound != null ? +SET.sound : 0.4, t = TUNES[kind];
+  if (!t || !(vol > 0)) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const now = AC.currentTime + 0.02, out = AC.createGain();
+    out.gain.value = Math.min(1, vol) * (t.wave === "sawtooth" ? 0.08 : 0.2); out.connect(AC.destination);
+    for (const [f, at] of t.notes) {
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = t.wave; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, now + at); g.gain.exponentialRampToValueAtTime(1, now + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, now + at + t.len);
+      o.connect(g); g.connect(out); o.start(now + at); o.stop(now + at + t.len + 0.05);
+    }
+  } catch (e) {}
+}
+function soundFor(d, kinds) {
+  if (kinds.includes("deadly")) return "deadly";
+  const div = d.div_in_ex || 0, val = d.estimate ? d.estimate.fair : d.ninja ? d.ninja.exalted : null;
+  if (kinds.includes("value")) return val != null && div && val >= div * 50 ? "jackpot" : "value";
+  return ["top", "craft", "rare"].find((k) => kinds.includes(k)) || null;
+}
+function applyGlow(kinds) {
+  app.classList.remove("hl", "hl-value", "hl-top", "hl-craft", "hl-deadly");
+  if (!kinds.length) return;
+  void app.offsetWidth; // restart the pulse
+  app.classList.add("hl", "hl-" + kinds[0]);
+}
+function badges(list) { return list.length ? `<div class="badges">${list.map(([k, t]) => `<span class="badge b-${k}">${esc(t)}</span>`).join("")}</div>` : ""; }
+
+/* ---------------- waystones ---------------- */
+const DANGER = [
+  [/reflect/i, 4, "Reflects damage back to you"],
+  [/maximum player resist|-\d+% (?:to )?maximum \w* ?\w* ?resist/i, 4, "Lowers your maximum resistances"],
+  [/cannot (?:regenerate|recover|leech)|no (?:life|mana|energy shield) (?:regeneration|recovery)/i, 4, "Stops your recovery"],
+  [/less (?:recovery|life recovery|flask)/i, 3, "Weakens recovery"],
+  [/players are cursed|curse/i, 3, "Curses you"],
+  [/extra (?:fire|cold|lightning|chaos|physical) damage|damage as extra/i, 3, "Monsters deal extra damage"],
+  [/penetrat/i, 3, "Monster hits ignore part of your resistances"],
+  [/increased (?:monster )?damage|monsters deal \d+% increased/i, 2, "More monster damage"],
+  [/(?:attack|cast) speed|movement speed/i, 2, "Faster monsters"],
+  [/critical/i, 2, "Monster critical hits"],
+  [/avoid|cannot be (?:stunned|frozen|ignited|shocked)|immune/i, 1, "Harder to kill or control"],
+  [/increased (?:monster )?life|additional .*energy shield/i, 1, "Tankier monsters"],
+  [/ground|burning|chilled ground|shocked ground|desecrated/i, 1, "Damaging ground"],
+];
+function rateMod(t) { let best = null; for (const [re, sev, why] of DANGER) if (re.test(t) && (!best || sev > best[0])) best = [sev, why]; return best; }
+function renderWaystone(d) {
+  const it = d.item, mods = (d.mods || []).filter((m) => m.kind !== "Implicit");
+  const rated = mods.map((m) => ({ m, r: rateMod(m.text) }));
+  const top = Math.max(0, ...rated.map((x) => (x.r ? x.r[0] : 0)));
+  const sum = rated.reduce((a, x) => a + (x.r ? x.r[0] : 0), 0);
+  const level = top >= 4 ? ["Deadly", "deadly"] : top >= 3 || sum >= 7 ? ["Dangerous", "dangerous"] : sum >= 3 ? ["Caution", "caution"] : ["Safe", "safe"];
+  const stats = (it.map_stats || []).map(([k, v]) => `<div><b>${k.startsWith("Revives") ? v : `+${v}%`}</b>${esc(k)}</div>`).join("");
+  const rows = rated.map(({ m, r }) => `<div class="mod"><div class="af ${m.affix === "prefix" ? "pre" : m.affix === "suffix" ? "suf" : ""}">${m.affix === "prefix" ? "P" : m.affix === "suffix" ? "S" : ""}</div><div class="mt">${esc(m.text)}${r ? `<span class="flag-d ${["", "d-caution", "d-caution", "d-dangerous", "d-deadly"][r[0]]}">${esc(r[1])}</span>` : ""}</div><div></div></div>`).join("");
+  const why = top >= 4 ? "At least one modifier can end a run for many builds. Check your build before you run it." : level[1] === "dangerous" ? "Several hard modifiers stack up. Bring good defences." : level[1] === "caution" ? "Some extra pressure, most builds are fine." : "Nothing here that usually ends a run.";
+  state.glow = level[1] === "deadly" ? ["deadly"] : [];
+  return nav() + header(it) + (level[1] === "deadly" ? badges([["deadly", "Deadly modifiers"]]) : "") + `<section><h2>Danger<small>${it.waystone_tier ? `tier ${it.waystone_tier}` : ""}</small></h2><div class="danger"><div class="lvl d-${level[1]}">${level[0]}</div><div class="trust" style="max-width:230px">${why}</div></div>${stats ? `<div class="mapstats">${stats}</div>` : ""}</section>
+    ${rows ? `<section><h2>Modifiers</h2>${rows}</section>` : ""}` + `<section><div class="acts" style="margin-top:0"><button data-act="open">Search on trade site</button></div></section>` + foot(d);
+}
+
+/* ---------------- recent checks + compare ---------------- */
+let RECENT = []; try { RECENT = JSON.parse(localStorage.getItem("recent") || "[]"); } catch (e) {}
+function remember(d) {
+  if (!d || !d.item || d.kind === "error") return;
+  const fair = d.estimate ? d.estimate.fair : d.ninja ? d.ninja.exalted : null;
+  RECENT = [{ t: Date.now(), d }, ...RECENT.filter((r) => !(r.d.item.name === d.item.name && r.d.item.base_type === d.item.base_type && JSON.stringify(r.d.item.mods) === JSON.stringify(d.item.mods)))].slice(0, 15);
+  try { localStorage.setItem("recent", JSON.stringify(RECENT)); } catch (e) {}
+}
+function recentList() {
+  if (!RECENT.length) return "";
+  return `<section><h2>Recent checks<small>click to reopen</small></h2>${RECENT.map((r, i) => { const d = r.d, f = d.ninja ? d.ninja.exalted : null;
+    return `<div class="recent" data-recent="${i}"><span class="n r-${esc(d.item.rarity)}" style="color:var(--rc)">${esc(d.item.name)}</span><span class="p">${f != null ? mny(f, d.div_in_ex) : d.score != null ? `${Math.round(d.score)} / 100` : "–"}</span><span class="b">${esc(d.item.base_type)}, ${ago((Date.now() - r.t) / 3600000)} ago</span></div>`; }).join("")}</section>`;
+}
+let PINNED = null;
+function statMap(it) { const m = {}; for (const x of it.mods || []) if (x.values && x.values.length) m[x.template] = (m[x.template] || 0) + x.values.reduce((a, b) => a + b, 0) / x.values.length; return m; }
+function compareSec(d) {
+  if (!PINNED || !d.item || PINNED.item === d.item) return "";
+  const a = statMap(PINNED.item), b = statMap(d.item), keys = Array.from(new Set([...Object.keys(a), ...Object.keys(b)]));
+  const fmt = (t, v) => v == null ? "–" : t.replace("#", Math.round(v * 10) / 10).replace(/#/g, "");
+  const left = keys.map((k) => `<div class="${a[k] == null ? "same" : b[k] == null || a[k] > b[k] ? "better" : a[k] < b[k] ? "worse" : "same"}">${esc(a[k] == null ? "–" : fmt(k, a[k]))}</div>`).join("");
+  const right = keys.map((k) => `<div class="${b[k] == null ? "same" : a[k] == null || b[k] > a[k] ? "better" : b[k] < a[k] ? "worse" : "same"}">${esc(b[k] == null ? "–" : fmt(k, b[k]))}</div>`).join("");
+  const val = (x) => x.ninja ? mny(x.ninja.exalted, x.div_in_ex) : x.score != null ? `Roll quality ${Math.round(x.score)}` : ""; const pf = val(PINNED), nf = val(d);
+  return `<section><h2>Compared with your pinned item<small><button class="mini" data-act="unpin-cmp">Clear</button></small></h2><div class="cmp"><div><div class="h">${esc(PINNED.item.name)}</div>${pf}${left}</div><div><div class="h">${esc(d.item.name)}</div>${nf}${right}</div></div></section>`;
+}
+
+/* ---------------- trades ---------------- */
+function tradesSec() {
+  const ts = (CH && CH.trades) || [];
+  if (!ts.length) return `<section><h2>Trade requests</h2><div class="empty" style="padding:8px 0">Whispers from buyers show up here and as a desktop notification.</div></section>`;
+  return `<section><h2>Trade requests<small>newest first</small></h2>${ts.slice(0, 8).map((t, i) => `<div class="trade"><span class="it">${esc(t.item)}</span><span class="by">${esc(t.buyer)} offers ${raw(t.amount, t.currency.startsWith("exalt") ? "exalted" : t.currency.startsWith("divine") ? "divine" : t.currency)} at ${esc(t.time)}${t.left != null ? `, tab ${esc(t.tab)} left ${t.left} top ${t.top}` : ""}</span>
+    <span class="bt"><button class="mini" data-copy="/invite ${esc(t.buyer)}">Copy invite</button><button class="mini" data-copy="@${esc(t.buyer)} sold, sorry">Copy sold</button></span></div>`).join("")}</section>`;
+}
+
+/* ---------------- market ---------------- */
+let HIST = {};
+let MK = { list: null, q: "", cat: "All", div: 0, league: "", open: null };
+let WATCH = []; try { WATCH = JSON.parse(localStorage.getItem("watch") || "[]"); } catch (e) {}
+let TARGETS = {}; try { TARGETS = JSON.parse(localStorage.getItem("targets") || "{}"); } catch (e) {}
+function saveWatch() { try { localStorage.setItem("watch", JSON.stringify(WATCH)); localStorage.setItem("targets", JSON.stringify(TARGETS)); } catch (e) {} send({ cmd: "watch-set", list: WATCH.map((n) => ({ name: n, target: TARGETS[n] != null && TARGETS[n] !== "" ? +TARGETS[n] : null })) }); }
+setTimeout(() => saveWatch(), 500);
+function miniSpark(data, w = 58, h = 22) {
+  const pts = (data || []).map((v, i) => [i, v]).filter((p) => p[1] != null); if (pts.length < 2) return "<span></span>";
+  const ys = pts.map((p) => p[1]), mn = Math.min(...ys), mx = Math.max(...ys);
+  const d = pts.map(([i, v], k) => `${k ? "L" : "M"}${(i / Math.max(1, data.length - 1) * w).toFixed(1)},${(h - 3 - (v - mn) / Math.max(mx - mn, 1e-9) * (h - 6)).toFixed(1)}`).join(" ");
+  const col = ys[ys.length - 1] >= ys[0] ? "#8fc76f" : "#cf6a4f";
+  return `<svg viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${col}" stroke-width="1.3"/></svg>`;
+}
+function renderMarket() {
+  if (!MK.list) { send({ cmd: "market-list" }); return nav() + msg("Loading market prices", "poe.ninja, refreshed every 30 minutes.") + foot(null); }
+  if (!MK.list.length) return nav() + msg("No market prices right now", "poe.ninja could not be reached. Exile Lens tries again in a few minutes.", true) + foot(null);
+  const cats = ["All", "Watchlist", ...Array.from(new Set(MK.list.map((x) => x.cat))).sort()];
+  const q = MK.q.toLowerCase();
+  let rows = MK.list.filter((x) => (MK.cat === "All" || x.cat === MK.cat || (MK.cat === "Watchlist" && WATCH.includes(x.name))) && (!q || x.name.toLowerCase().includes(q)));
+  rows.sort((a, b) => (WATCH.includes(b.name) - WATCH.includes(a.name)) || b.ex - a.ex);
+  const body = rows.slice(0, 150).map((x) => {
+    const ch = x.ch == null ? "" : `<span class="${x.ch >= 0 ? "up" : "down"}">${x.ch >= 0 ? "+" : ""}${x.ch.toFixed(1)}%</span>`;
+    const open = MK.open === x.name ? `<div style="grid-column:1/6;padding:2px 0 6px">${spark(x.spark)}<div class="alt" style="color:var(--ash);font-size:12px">${x.unique ? `${Math.round(x.vol)} listed` : `Traded per day: ${Math.round(x.vol)} ${ico("divine")}`}, last 7 days</div>${histChart(HIST[x.name], MK.div)}</div>` : "";
+    return `<div class="row" data-row="${esc(x.name)}">${x.icon ? `<img class="it" loading="lazy" src="${esc(x.icon)}" alt="">` : "<span></span>"}<div class="n">${esc(x.name)}<small>${esc(x.unique && x.base ? label(x.base) : label(x.cat))}</small></div>
+      <div class="pr">${x.name === "Divine Orb" ? raw(Math.round(x.ex), "exalted") : mny(x.ex, MK.div)}<div class="chg">${ch}</div></div>${miniSpark(x.spark)}<span class="st ${WATCH.includes(x.name) ? "on" : ""}" data-star="${esc(x.name)}" title="Watch">★</span>${open}${MK.open === x.name && WATCH.includes(x.name) ? `<div style="grid-column:1/6;padding:0 0 8px;font-size:12.5px;color:var(--ash)">Alert me below <input class="target" type="number" min="0" step="0.1" data-target="${esc(x.name)}" value="${TARGETS[x.name] ?? ""}"> ${ico("exalted")} ex</div>` : ""}</div>`;
+  }).join("");
+  return nav() + `<div class="search"><input id="mkq" type="text" placeholder="Search currency, uniques, runes, omens…" value="${esc(MK.q)}" autocomplete="off"></div>
+    <div class="chips">${cats.map((c) => `<button class="${MK.cat === c ? "on" : ""}" data-cat="${esc(c)}">${esc(label(c))}</button>`).join("")}</div>
+    <div class="mk-list">${body || `<div class="empty">${MK.cat === "Watchlist" ? "Star an item to watch its price here." : "Nothing matches this search."}</div>`}</div>` + foot({ league: MK.league, div_in_ex: MK.div });
+}
+
+/* ---------------- character + guide (from the game log) ---------------- */
+let CH = null;
+function hm(min) { const h = Math.floor(min / 60), m = min % 60; return `${h}:${String(m).padStart(2, "0")}`; }
+function renderCharLive() {
+  const c = CH;
+  if (!c || !c.log_found) return nav() + msg("Game log not found", "Start Path of Exile 2 once. Exile Lens reads its Client.txt to follow your character.", true) + foot(null);
+  const z = c.zone || {};
+  const adv = c.level_advice ? `<div class="advice ${/under|over/.test(c.level_advice) ? "warn" : ""}" style="margin-top:9px">${esc(c.level_advice)}</div>` : "";
+  return nav() + `<div class="who-hdr"><div class="n">${esc(c.name || "Unknown exile")}</div><div class="lv">${c.level ?? "–"}<small>level</small></div><div class="c">${esc(c.class || "")}${z.name ? `, in ${esc(z.name)}` : ""}</div></div>
+  <section><h2>Where you are<small>${z.area_level ? `area level ${z.area_level}` : ""}</small></h2><div style="font-size:14px">${esc(z.name || "–")}${z.act && z.kind === "campaign" ? ` <span style="color:var(--ash)">in act ${z.act}</span>` : z.kind === "map" ? ` <span style="color:var(--ash)">map</span>` : ""}</div>${adv}</section>
+  <section><h2>This session<small>since Exile Lens started</small></h2><div class="stats3"><div><b>${hm(c.session_minutes)}</b>played</div><div><b>${c.levels_gained}</b>levels gained</div><div><b>${c.deaths}</b>deaths</div></div>
+    <div class="stats3" style="margin-top:6px"><div><b>${c.maps_done}</b>maps</div><div><b>${c.maps_per_hour.toFixed(1)}</b>maps per hour</div><div><b>${c.zones_visited}</b>zones</div></div></section>
+  ${tradesSec()}
+` + foot(state.data);
+}
+function renderGuide() {
+  const c = CH, z = c && c.zone;
+  if (!z || !z.name) return nav() + msg("Enter a zone", "The guide follows you through the campaign using the game log.") + foot(null);
+  let prog = "";
+  if (z.act_progress) { const [i, n] = z.act_progress; prog = `<div class="prog">${Array.from({ length: n }, (_, k) => `<i class="${k + 1 < i ? "done" : k + 1 === i ? "here" : ""}"></i>`).join("")}</div><div class="zl" style="margin-top:5px">Zone ${i} of ${n} in act ${z.act}</div>`; }
+  const exits = (z.exits || []).map((e) => `<span class="${e === z.next_story ? "next" : ""}">${esc(e)}</span>`).join("");
+  const adv = c.level_advice ? `<section><h2>Level check<small>you ${c.level ?? "?"}, area ${z.area_level ?? "?"}</small></h2><div class="advice ${/under|over/.test(c.level_advice) ? "warn" : ""}">${esc(c.level_advice)}</div></section>` : "";
+  return nav() + `<div class="zone"><div class="z">${esc(z.name)}</div><div class="zl">${z.kind === "campaign" ? `Act ${z.act}` : z.kind === "map" ? "Map" : z.kind === "town" ? "Town" : z.kind === "hideout" ? "Hideout" : ""}${z.area_level ? `, area level ${z.area_level}` : ""}${z.waypoint ? ", has a waypoint" : ""}</div>${prog}</div>
+    ${z.next_story ? `<section><h2>Next on the story path</h2><div style="font:17px 'Fontin SmallCaps',serif;color:var(--brass-hi)">${esc(z.next_story)}</div></section>` : ""}
+    ${exits ? `<section><h2>Exits from here</h2><div class="exits">${exits}</div></section>` : ""}${adv}` + foot(state.data);
+}
+function renderStash() {
+  return nav() + `<div class="msg"><div class="t">Stash tracking</div><p>Reading your stash tabs is only allowed through GGG's official account login (OAuth). Exile Lens will ask you to log in on pathofexile.com once it is registered with GGG, then track the value of every tab over time.</p></div>` + foot(state.data);
+}
+
+/* ---------------- settings ---------------- */
+let SET = null, CUR_LEAGUE = "", ABOUT = { version: "", update: { status: "idle" } };
+function updateLine() {
+  const u = ABOUT.update || {}, v = esc(u.latest || "");
+  if (u.status === "ready") return `Version ${v} is installed and starts when you close the panel. <button class="lnk" data-act="restart">Restart now</button>`;
+  if (u.status === "downloading") return `Downloading version ${v}\u2026`;
+  if (u.status === "available") return `Version ${v} is available. <button class="lnk" data-act="update-install">Install it</button>`;
+  if (u.status === "checking") return "Checking for updates\u2026";
+  if (u.status === "failed") return `${esc(u.note || "Update check failed")}. <button class="lnk" data-act="update-check">Try again</button>`;
+  if (u.status === "current") return `You have the newest version. <button class="lnk" data-act="update-check">Check again</button>`;
+  return `<button class="lnk" data-act="update-check">Check for updates</button>`;
+}
+function renderSettings() {
+  if (!SET) { send({ cmd: "settings-get" }); return nav() + msg("Loading settings", "") + foot(null); }
+  const s = SET;
+  return nav() + `<section><h2>Settings<small>saved instantly</small></h2></section><div class="form">
+    <label>League<input type="text" data-set="league" value="${esc(s.league)}" placeholder="${esc(CUR_LEAGUE || "newest league")}"><small>Leave empty to follow the current challenge league${CUR_LEAGUE ? ` (now ${esc(CUR_LEAGUE)})` : ""}.</small></label>
+    <label>Panel side<select data-set="side"><option value="right" ${s.side !== "left" ? "selected" : ""}>Right</option><option value="left" ${s.side === "left" ? "selected" : ""}>Left</option></select></label>
+    <label>Panel size <span style="color:var(--ash)">${Math.round((s.scale || 1) * 100)} %</span><input type="range" min="0.7" max="2.2" step="0.05" data-set="scale" value="${s.scale || 1}"><small>Makes the whole panel and its text larger or smaller.</small></label>
+    <label>Distance from that edge <span style="color:var(--ash)">${s.edge_margin} px</span><input type="range" min="0" max="2400" step="10" data-set="edge_margin" value="${s.edge_margin}"><small>Keeps the panel clear of your inventory.</small></label>
+    <label>Distance from the top <span style="color:var(--ash)">${s.top_margin} px</span><input type="range" min="0" max="900" step="10" data-set="top_margin" value="${s.top_margin}"></label>
+    <label>Live trade search<input type="checkbox" data-set="live_trade" ${s.live_trade !== false ? "checked" : ""}><small>Prices rares from live listings, like other price tools. Searches only when you press Alt+E. Turn off to use only poe.ninja and the trade site link.</small></label>
+    <label>Close when the mouse leaves<input type="checkbox" data-set="hide_on_leave" ${s.hide_on_leave ? "checked" : ""}></label>
+    <label>Read tiers and roll ranges<input type="checkbox" data-set="advanced_copy" ${s.advanced_copy ? "checked" : ""}><small>Copies with Ctrl+Alt+C so every modifier shows its tier. Recommended.</small></label>
+    
+    <label>Sound for special items <span style="color:var(--ash)">${Math.round((s.sound ?? 0.4) * 100)} %</span><input type="range" min="0" max="1" step="0.05" data-set="sound" value="${s.sound ?? 0.4}"><small>A short tone for valuable items, top rolls and crafting bases. 0 turns it off.</small></label>
+    <label>Update automatically<input type="checkbox" data-set="auto_update" ${s.auto_update !== false ? "checked" : ""}><small>Version ${esc(ABOUT.version || "?")}. ${updateLine()}</small></label>
+    </div><div class="connect"><b>Hotkey</b>Alt+E over an item checks its price. Press it with nothing under the cursor, or click ✕, to close the panel. Hold ✥ to drag the panel where you want it.</div>` + foot(state.data);
+}
+function setField(el) {
+  const k = el.dataset.set; let v = el.type === "checkbox" ? el.checked : el.type === "range" ? +el.value : el.value;
+  SET[k] = v; send({ cmd: "settings-set", s: SET });
+  if (el.type === "range") { const sp = el.parentElement.querySelector("span"); if (sp) sp.textContent = k === "scale" || k === "sound" ? `${Math.round(v * 100)} %` : `${v} px`; if (k === "sound") chime("value"); } else render();
+}
+
+function render() {
+  if (state.tab !== "price") applyGlow([]);
+  const d = state.data;
+  if (state.tab === "market") { app.innerHTML = renderMarket(); const i = document.getElementById("mkq"); if (i && state.focusSearch) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return; }
+  if (state.tab === "char" && !(d && d.view === "char")) { app.innerHTML = renderCharLive(); return; }
+  if (state.tab === "guide") { app.innerHTML = renderGuide(); return; }
+  if (state.tab === "stash") { app.innerHTML = renderStash(); return; }
+  if (state.tab === "settings") { app.innerHTML = renderSettings(); return; }
+  if (state.tab === "char" && d && d.view === "char") app.innerHTML = renderChar(d);
+  else if (d && d.view !== "char") app.innerHTML = renderPrice(d);
+  else app.innerHTML = nav() + msg("Hover an item and press Alt+E", "Exile Lens reads the item, checks the market and rates every modifier.") + recentList() + foot(null);
+}
+
+app.addEventListener("input", (ev) => {
+  if (ev.target.id === "mkq") { MK.q = ev.target.value; state.focusSearch = true; render(); }
+  else if (ev.target.dataset.set && ev.target.type === "range") setField(ev.target);
+});
+app.addEventListener("change", (ev) => { if (ev.target.dataset.set) setField(ev.target); if (ev.target.dataset.target) { TARGETS[ev.target.dataset.target] = ev.target.value; saveWatch(); } });
+app.addEventListener("click", (ev) => {
+  const star = ev.target.closest("[data-star]");
+  if (star) { const n = star.dataset.star; WATCH = WATCH.includes(n) ? WATCH.filter((x) => x !== n) : [...WATCH, n]; saveWatch(); render(); return; }
+  const cp = ev.target.closest("[data-copy]"); if (cp) { send({ cmd: "copy", text: cp.dataset.copy }); cp.classList.add("ok"); cp.textContent = "Copied"; return; }
+  const rc = ev.target.closest("[data-recent]"); if (rc) { const r = RECENT[+rc.dataset.recent]; if (r) { state.data = r.d; state.tab = "price"; render(); } return; }
+  const cat = ev.target.closest("[data-cat]"); if (cat) { MK.cat = cat.dataset.cat; render(); return; }
+  if (ev.target.closest("input")) return;
+  const row = ev.target.closest("[data-row]"); if (row) { MK.open = MK.open === row.dataset.row ? null : row.dataset.row; if (MK.open) send({ cmd: "history", name: MK.open }); state.focusSearch = false; render(); return; }
+  if (ev.target.closest("[data-act=close]")) { send({ cmd: "hide", force: true }); return; }
+  const t = ev.target.closest("[data-tab],[data-act]");
+  if (!t) return;
+  if (t.dataset.tab) { applyGlow([]); state.tab = t.dataset.tab; send({ cmd: "tab", tab: t.dataset.tab }); render(); return; }
+  const a = t.dataset.act;
+  if (a === "open" && state.data && state.data.url) send({ cmd: "open", url: state.data.url });
+  if (a === "analyze" && !state.weighing) { state.weighing = { done: 0 }; send({ cmd: "analyze" }); render(); }
+  if (a === "pin") { state.pinned = !state.pinned; PINNED = state.pinned ? state.data : null; send({ cmd: "pin", on: state.pinned }); render(); }
+  if (a === "unpin-cmp") { PINNED = null; render(); }
+  if (a === "update-check" || a === "update-install") send({ cmd: a });
+  if (a === "restart") send({ cmd: "restart", force: true });
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") send({ cmd: "hide", force: true }); });
+let inside = false;
+app.addEventListener("mouseenter", () => (inside = true));
+app.addEventListener("mousedown", (ev) => { if (ev.button === 0 && ev.target.closest("[data-grip]")) { ev.preventDefault(); send({ cmd: "drag-start" }); } });
+app.addEventListener("mouseleave", () => { if (inside && !state.pinned && state.tab === "price" && !(SET && SET.hide_on_leave === false)) send({ cmd: "hide" }); inside = false; });
+
+const LABELS = { UniqueSanctumRelics: "Unique Relics", PrecursorTablets: "Precursor Tablets" };
+function label(c) {
+  if (LABELS[c]) return LABELS[c];
+  return String(c).replace(/\[([^\]]*)\]/g, (m, t) => t.split("|").pop()).replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+const ZW = "\u200c";
+function deLig(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (/f[fil]/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/f(?=[fil])/g, "f" + ZW);
+  }
+}
+// The page is designed 500 px wide. Whatever size the window really has (desktop scaling, DPI,
+// the size setting), the content is scaled so it fills the window width exactly.
+function fit() {
+  const w = window.innerWidth;
+  if (w > 50) document.documentElement.style.zoom = w / 500;
+}
+window.addEventListener("resize", () => { fit(); requestAnimationFrame(reportSize); });
+fit();
+let sentH = 0;
+function reportSize() {
+  const b = app.getBoundingClientRect();
+  if (b.right <= 0) return;
+  const r = Math.round(((b.bottom + 26) / (b.right + 18)) * 1000) / 1000;
+  if (r !== sentH) { sentH = r; send({ cmd: "size", r }); }
+}
+new MutationObserver(() => { deLig(app); requestAnimationFrame(reportSize); }).observe(app, { childList: true, subtree: true });
+
+window.el = {
+  icons(m) { Object.assign(ICONS, m || {}); },
+  history(name, series) { HIST[name] = series; if (state.tab === "market") render(); },
+  market(m) { if (!m.list.length) setTimeout(() => { MK.list = null; if (state.tab === "market") render(); }, 300000); MK.list = m.list; MK.div = m.div; MK.league = m.league; if (state.tab === "market") render(); },
+  charState(c) { CH = c; if (state.tab === "char" || state.tab === "guide") render(); },
+  settings(s, cur) { SET = s; if (cur != null) CUR_LEAGUE = cur; if (state.tab === "settings") render(); },
+  weight(w) {
+    const d = state.data; if (!d || !d.mods) return;
+    const m = d.mods.find((x) => x.text === w.text);
+    if (m) {
+      const base = d.estimate ? d.estimate.fair : 0;
+      if (w.impact == null) { m.impact = null; m.dropped = false; m.note = "Not enough listings to tell"; }
+      else if (w.impact >= Math.max(1, base * 0.06)) { m.impact = `${d.item && d.item.rarity === "Unique" ? "This roll adds about" : "Adds about"} ${money(w.impact, d.div_in_ex)}`; m.dropped = false; }
+      else if (d.item && d.item.rarity === "Unique") { m.impact = null; m.dropped = false; m.note = "This roll adds no premium"; }
+      else { m.impact = null; m.dropped = true; }
+    }
+    state.weighing = Object.assign(state.weighing || {}, { done: (state.weighing ? state.weighing.done : 0) + 1 });
+    render();
+  },
+  weightDone() { if (state.weighing) state.weighing.finished = true; render(); },
+  render(d) { if (d.icons) Object.assign(ICONS, d.icons); state.weighing = null; if (!d.pending) remember(d); state.data = d; state.tab = d.view === "char" ? "char" : "price"; inside = false; state.glow = []; render(); applyGlow(state.glow || []); if (!d.pending) chime(soundFor(d, state.glow || [])); },
+  loading(item) { state.tab = "price"; const keep = state.data; state.data = Object.assign({}, keep || {}, { item_icon: null }); app.innerHTML = nav() + (item ? header(item) : "") + msg("Reading the market", "Searching listings like this item, cheapest first.") + foot(keep); state.data = keep; },
+  about(a) { ABOUT = a; if (state.tab === "settings" || ["ready", "available"].includes(a.update && a.update.status)) render(); },
+  status(s) { const f = app.querySelector("footer span:last-child"); if (f) f.textContent = s; },
+};
+render();
+
+/* design previews: index.html?demo=price | demo=char | demo=currency */
+const demo = new URLSearchParams(location.search).get("demo");
+if (demo) el.icons({"exalted": {"url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png", "name": "Exalted Orb"}, "divine": {"url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png", "name": "Divine Orb"}, "chaos": {"url": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png", "name": "Chaos Orb"}});
+if (demo === "price") el.render({ score: 86,
+  kind: "eval", estimate: { fast: 31, fair: 38, high: 52, n: 14, confidence: "high" }, league: "Conquerors of Wraeclast", div_in_ex: 217.8, total: 46, url: "#",
+  item: { rarity: "Rare", name: "Storm Loop", base_type: "Sapphire Ring", item_level: 81, item_class: "Rings" },
+  estimate: { fast: 31, fair: 38, high: 52, n: 14, confidence: "high" },
+  mods: [
+    { text: "+24% to Cold Resistance", kind: "Implicit", affix: "", tier: null, roll_pct: 40, range: "20–30" },
+    { text: "+128 to maximum Life", kind: "Explicit", affix: "prefix", tier: 1, tier_count: 8, best_at_ilvl: 1, roll_pct: 42, range: "120–139" },
+    { text: "+41 to maximum Mana", kind: "Explicit", affix: "prefix", tier: 6, tier_count: 10, best_at_ilvl: 1, roll_pct: 35, range: "35–44" },
+    { text: "+38% to Lightning Resistance", kind: "Explicit", affix: "suffix", tier: 2, tier_count: 8, best_at_ilvl: 1, roll_pct: 66, range: "36–40" },
+    { text: "+11% to all Elemental Resistances", kind: "Fractured", affix: "suffix", tier: 1, tier_count: 5, best_at_ilvl: 1, roll_pct: 100, range: "10–12" },
+    { text: "12% increased Rarity of Items found", kind: "Explicit", affix: "suffix", tier: 5, tier_count: 5, best_at_ilvl: 1, roll_pct: 40, range: "10–15" },
+  ],
+  summary: { open_prefix: 1, open_suffix: 0, possible: [
+    { affix: "prefix", text: "+(30-35)% increased Mana Regeneration Rate" }, { affix: "prefix", text: "Adds (8-12) to (18-22) Fire damage to Attacks" },
+    { affix: "prefix", text: "+(80-99) to maximum Energy Shield" }, { affix: "prefix", text: "+(161-185) to Accuracy Rating" } ] },
+  listings: [
+    { exalted: 3, amount: 3, currency: "exalted", account: "BaitTrader#1234", age_hours: 600, kept: false, reason: "bait price" },
+    { exalted: 31, amount: 31, currency: "exalted", account: "Kitava_Fan#2211", age_hours: 2, kept: true },
+    { exalted: 33, amount: 33, currency: "exalted", account: "Exile1337#9001", age_hours: 5, kept: true },
+    { exalted: 34, amount: 34, currency: "exalted", account: "Exile1337#9001", age_hours: 5, kept: false, reason: "same seller" },
+    { exalted: 36, amount: 36, currency: "exalted", account: "Sekhema#0420", age_hours: 20, kept: true },
+    { exalted: 38, amount: 38, currency: "exalted", account: "RingLord#7777", age_hours: 1, kept: true },
+    { exalted: 40, amount: 40, currency: "exalted", account: "Doryani#3133", age_hours: 30, kept: true },
+    { exalted: 45, amount: 45, currency: "exalted", account: "Oriath#1199", age_hours: 9, kept: true },
+    { exalted: 54.45, amount: 0.25, currency: "divine", account: "Zarokh#5500", age_hours: 8, kept: true },
+    { exalted: 70, amount: 70, currency: "exalted", account: "Hopeful#0001", age_hours: 300, kept: true },
+  ],
+});
+if (demo === "unique") el.render({ kind: "unique", league: "Conquerors of Wraeclast", div_in_ex: 217.8, mods: [ { text: "+132 to maximum Energy Shield", kind: "Unique", roll_pct: 65, range: "100–149" }, { text: "+17% to all Elemental Resistances", kind: "Unique", roll_pct: 70, range: "10–20" } ],
+  item: { rarity: "Unique", name: "Temporalis", base_type: "Silk Robe", item_class: "Body Armours", item_level: 82 }, item_icon: "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1BpbGdyaW1zSW1hZ2UiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/69db95b9aa/PilgrimsImage.png",
+  ninja: { name: "Temporalis", divine: 730, exalted: 158994, listings: 11, corrupted: false, base: "Silk Robe", change7d: 62.2, sparkline: [null, null, null, 0, 98.2, 55.4, 62.2] },
+  history: [[1797000000, 410], [1797040000, 455], [1797080000, 520], [1797120000, 610], [1797160000, 590], [1797200000, 700], [1797240000, 730]] });
+if (demo === "currency") el.render({
+  kind: "ninja", league: "Conquerors of Wraeclast", div_in_ex: 217.8,
+  item: { rarity: "Currency", name: "Divine Orb", base_type: "Divine Orb", stack_size: 7, item_class: "Stackable Currency" }, item_icon: ICONS.divine && ICONS.divine.url,
+  ninja: { name: "Divine Orb", divine: 1, exalted: 217.8, volume: 4120, change7d: 3.4, sparkline: [0, 0.8, 1.2, 0.6, 1.9, 2.8, 3.4] }, mods: [],
+});
+if (demo === "char") el.render({
+  view: "char", league: "Conquerors of Wraeclast", div: 217.8, name: "BlitzSchlaeger", cls: "Monk, Invoker", zone: "in a tier 15 map", level: 87, xp: 62, xph: "+1.8%",
+  res: [75, 75, 68, 12], tip: "Lightning is 7% under the cap. Cheapest fix: a ring with lightning resistance, listed from 8 ex.",
+  total: "14.2 div",
+  slots: [
+    { slot: "Weapon", name: "Tempest Quarterstaff", value: "6.1 div" }, { slot: "Helmet", name: "Ancestral Tiara", value: "1.4 div" },
+    { slot: "Body armour", name: "Storm Shell", value: "2.8 div" }, { slot: "Gloves", name: "Doom Grip", value: "45 ex", up: true },
+    { slot: "Boots", name: "Storm Stride", value: "1.1 div" }, { slot: "Belt", name: "Grim Cord", value: "22 ex" },
+    { slot: "Ring", name: "Storm Loop", value: "38 ex", up: true }, { slot: "Amulet", name: "Eagle Pendant", value: "1.9 div" },
+  ],
+  session: { time: "2:41", loot: "3.4 div", maps: "11.2" },
+});
+
+if (demo === "waystone") el.render({ kind: "trade", league: "Conquerors of Wraeclast", div_in_ex: 217.8, estimate: { fast: 2, fair: 3, high: 4, n: 12, confidence: "high" },
+  item: { rarity: "Rare", name: "Dread Pass", base_type: "Waystone (Tier 15)", item_class: "Waystones", waystone_tier: 15, item_level: 79,
+    map_stats: [["Item Quantity", 38], ["Item Rarity", 52], ["Monster Pack Size", 21], ["Rare Monsters", 30], ["Waystone Drop Chance", 140], ["Revives Available", 0]] },
+  mods: [ { text: "Monsters deal 35% of Damage as Extra Fire", kind: "Explicit", affix: "prefix" }, { text: "Monsters have 30% increased Attack Speed", kind: "Explicit", affix: "prefix" },
+    { text: "Players have -10% to maximum Elemental Resistances", kind: "Explicit", affix: "suffix" }, { text: "Area has patches of Burning Ground", kind: "Explicit", affix: "suffix" } ] });
+if (demo === "trades") { state.tab = "char"; el.charState({ log_found: true, name: "BlitzSchlaeger", class: "Martial Artist", level: 87, session_minutes: 161, levels_gained: 2, deaths: 3, maps_done: 18, maps_per_hour: 6.7, zones_visited: 41,
+  level_advice: "Your level fits this area. Full experience.", zone: { name: "Sump", area_level: 79, kind: "map" },
+  trades: [ { time: "20:41", buyer: "Kitava_Fan", item: "Storm Loop Sapphire Ring", amount: "38", currency: "exalted", tab: "~price", left: 3, top: 5 }, { time: "20:33", buyer: "Sekhema", item: "Doom Grip Ancient Gauntlets", amount: "1", currency: "divine", tab: "sell", left: 11, top: 2 } ] }); render(); }
+if (demo === "market") { state.tab = "market"; WATCH = ["Divine Orb"]; el.market({"list": [{"name": "Mirror of Kalandra", "ex": 183670.74, "div": 843.3, "ch": 505.6, "vol": 7027, "cat": "Currency", "spark": [null, null, 0, 136.1, 267.0, 405.9, 505.6], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/26bc31680e/CurrencyDuplicate.png"}, {"name": "Hinekora's Lock", "ex": 49963.32000000001, "div": 229.4, "ch": 380.5, "vol": 8947, "cat": "Currency", "spark": [null, null, 0, 115.7, 263.2, 303.8, 380.5], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSGluZWtvcmFzTG9jayIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/ab2163ae06/HinekorasLock.png"}, {"name": "Raven-Touched Shard", "ex": 11029.392, "div": 50.64, "ch": 12.53, "vol": 886.2, "cat": "Ritual", "spark": [null, null, null, 0, 36.79, 10.91, 12.53], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGVsaXJpdW0vRGVsaXJpdW1FbmRnYW1lU29ja2V0YWJsZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/8ad4972b7b/DeliriumEndgameSocketable.png"}, {"name": "Aldur's Legacy", "ex": 8720.712, "div": 40.04, "ch": 252.9, "vol": 7515, "cat": "Runes", "spark": [null, null, 0, 42.28, 67.29, 127.8, 252.9], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lVW5pcXVlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/0eca412563/GameWarpRuneUnique.png"}, {"name": "Jiquani's Thesis", "ex": 5926.338000000001, "div": 27.21, "ch": 70.07, "vol": 86.17, "cat": "Vaal", "spark": [null, null, null, 0, 43.26, 17.25, 70.07], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUGVyZmVjdFNvdWxDb3Jlcy9Tb3VsQ29yZVNvdWwiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/a45ab2bca2/SoulCoreSoul.png"}, {"name": "Guatelitzi's Thesis", "ex": 3203.838, "div": 14.71, "ch": 145.1, "vol": 58.83, "cat": "Vaal", "spark": [null, null, null, 0, 129.3, 100.6, 145.1], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUGVyZmVjdFNvdWxDb3Jlcy9Tb3VsQ29yZUJsb29kIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/eaea6fa77d/SoulCoreBlood.png"}, {"name": "Emergent Vigour", "ex": 2267.2980000000002, "div": 10.41, "ch": 941.5, "vol": 142.3, "cat": "Expedition", "spark": [null, null, 0, 103.0, 534.0, 736.8, 941.5], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvblJlbGlnaW9uQW5jaWVudEF1Z21lbnQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/508419c851/ExpeditionReligionAncientAugment.png"}, {"name": "Jiquani's Soul Core of Radiance", "ex": 1910.106, "div": 8.77, "ch": 120.9, "vol": 571.3, "cat": "Vaal", "spark": [null, null, null, 0, 93.25, 112.9, 120.9], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL1JhcmVTb3VsQ29yZUhlcmFsZHMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/6c7b4a05b7/RareSoulCoreHeralds.png"}, {"name": "Opiloti's Soul Core of Assault", "ex": 1210.968, "div": 5.56, "ch": 66.03, "vol": 260.2, "cat": "Vaal", "spark": [null, null, null, 0, 17.56, 45.81, 66.03], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlRnJlbnp5Q2hhcmdlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ce5c1bdfdc/NewSoulCoreFrenzyCharge.png"}, {"name": "Quipolatl's Thesis", "ex": 1187.01, "div": 5.45, "ch": -39.39, "vol": 20.0, "cat": "Vaal", "spark": [null, null, null, 0, 14.36, 3.37, -39.39], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUGVyZmVjdFNvdWxDb3Jlcy9Tb3VsQ29yZVNjaWVuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2ab351d258/SoulCoreScience.png"}, {"name": "Jiquani's Soul Core of Severing", "ex": 903.8700000000001, "div": 4.15, "ch": 315.4, "vol": 157.2, "cat": "Vaal", "spark": [null, null, 0, 0, 27.06, 126.4, 315.4], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL1JhcmVTb3VsQ29yZVN0cmlrZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/a23de522f7/RareSoulCoreStrikes.png"}, {"name": "Emergent Possibility", "ex": 570.6360000000001, "div": 2.62, "ch": 30.82, "vol": 31.83, "cat": "Expedition", "spark": [null, null, 0, -24.4, 4.29, 60.81, 30.82], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvblNjaWVuY2VBbmNpZW50QXVnbWVudCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/5f08e97fb9/ExpeditionScienceAncientAugment.png"}, {"name": "Tzamoto's Soul Core of Ferocity", "ex": 413.82, "div": 1.9, "ch": 1207, "vol": 152.8, "cat": "Vaal", "spark": [null, null, 0, 164.6, 391.3, 659.3, 1207], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL05ld1NvdWxDb3JlUmFnZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/7bbacc1706/NewSoulCoreRage.png"}, {"name": "Perfect Inspiration Rune", "ex": 370.26, "div": 1.7, "ch": 35.51, "vol": 5.67, "cat": "Runes", "spark": [null, null, null, null, 0, -20.29, 35.51], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVNYW5hUmVjb3ZlcnkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/0941528f57/PerfectRuneManaRecovery.png"}, {"name": "Fracturing Orb", "ex": 361.548, "div": 1.66, "ch": 15.25, "vol": 2316, "cat": "Currency", "spark": [null, null, 0, -7.85, 43.12, 22.11, 15.25], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRnJhY3R1cmluZ09yYiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/8b85ed1dc2/FracturingOrb.png"}, {"name": "Perfect Vision Rune", "ex": 352.83600000000007, "div": 1.62, "ch": 219.1, "vol": 29.08, "cat": "Runes", "spark": [null, null, null, 0, 69.18, 137.5, 219.1], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVBY2N1cmFjeSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/4b7c49d286/PerfectRuneAccuracy.png"}, {"name": "Soul Core of Azcapa", "ex": 344.124, "div": 1.58, "ch": 613.8, "vol": 296.3, "cat": "Vaal", "spark": [null, null, 0, 114.1, 207.8, 498.0, 613.8], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVdlYWx0aFJhcml0eSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/6a69033a04/GreaterSoulCoreWealthRarity.png"}, {"name": "Jiquani's Soul Core of Malediction", "ex": 324.522, "div": 1.49, "ch": 354.6, "vol": 50.05, "cat": "Vaal", "spark": [null, null, 0, 122.0, 136.2, 132.3, 354.6], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL1JhcmVTb3VsQ29yZUN1cnNlcyIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/1c32444d33/RareSoulCoreCurses.png"}, {"name": "Greater Rune of Leadership", "ex": 302.742, "div": 1.39, "ch": 181.8, "vol": 73.62, "cat": "Runes", "spark": [null, null, 0, 166.0, 301.4, 212.3, 181.8], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTGlnaHRuaW5nUnVuZVNwZWNpYWwxIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/81a3fe75a5/LightningRuneSpecial1.png"}, {"name": "Greater Rune of Alacrity", "ex": 287.49600000000004, "div": 1.32, "ch": 167.2, "vol": 61.9, "cat": "Runes", "spark": [null, null, 0, 9.94, 103.8, 131.0, 167.2], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTGlnaHRuaW5nUnVuZVNwZWNpYWwzIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/633300b884/LightningRuneSpecial3.png"}, {"name": "Perfect Rebirth Rune", "ex": 276.606, "div": 1.27, "ch": 20.24, "vol": 5.5, "cat": "Runes", "spark": [null, null, null, null, 0, 2.63, 20.24], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVMaWZlUmVjb3ZlcnkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/dc0702aabd/PerfectRuneLifeRecovery.png"}, {"name": "Perfect Chaos Orb", "ex": 272.25, "div": 1.25, "ch": 70.37, "vol": 2663, "cat": "Currency", "spark": [null, null, 0, -22.37, -10.75, 10.04, 70.37], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png"}, {"name": "Perfect Exalted Orb", "ex": 270.072, "div": 1.24, "ch": 204.5, "vol": 4273, "cat": "Currency", "spark": [null, null, 0, -5.12, 55.78, 122.8, 204.5], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png"}, {"name": "Emergent Protection", "ex": 270.072, "div": 1.24, "ch": 3669, "vol": 18.79, "cat": "Expedition", "spark": [null, null, 0, 172.2, 626.0, 3391, 3669], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvRXhwZWRpdGlvblZhbG9yQW5jaWVudEF1Z21lbnQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/17ab658563/ExpeditionValorAncientAugment.png"}, {"name": "Perfect Ward Rune", "ex": 241.75800000000004, "div": 1.11, "ch": 236.4, "vol": 2.03, "cat": "Runes", "spark": [null, null, null, 0, 350, 103.5, 236.4], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvQWRkZWRXYXJkUGVyZmVjdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/aea05784dd/AddedWardPerfect.png"}, {"name": "Divine Orb", "ex": 217.8, "div": 1, "ch": 72.42, "vol": 103514, "cat": "Currency", "spark": [null, null, 0, 19.52, 37.81, 60.28, 72.42], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png"}, {"name": "Perfect Charging Rune", "ex": 217.8, "div": 1, "ch": 0, "vol": 0.6667, "cat": "Runes", "spark": [null, null, null, null, 0, 11.11, 0], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvV2FyZFJlZ2VuZXJhdGlvblBlcmZlY3QiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/77fdb3f9be/WardRegenerationPerfect.png"}, {"name": "Perfect Robust Rune", "ex": 217.8, "div": 1, "ch": 100, "vol": 28, "cat": "Runes", "spark": [null, null, 0, null, 98.44, 98.26, 100], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVTdHJlbmd0aCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/ab65433f7e/PerfectRuneStrength.png"}, {"name": "Orb of Extraction", "ex": 211.63626000000002, "div": 0.9717, "ch": 688.4, "vol": 232.1, "cat": "Vaal", "spark": [null, null, 0, 159.5, 251.6, 641.8, 688.4], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvblNvY2tldGFibGVFeHRyYWN0b3JDdXJyZW5jeSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/dae9dfbb5e/IncursionSocketableExtractorCurrency.png"}, {"name": "Perfect Resolve Rune", "ex": 208.84842, "div": 0.9589, "ch": 52.03, "vol": 6.39, "cat": "Runes", "spark": [null, null, null, null, 0, 38.68, 52.03], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVJbnRlbGxpZ2VuY2UiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/9c387ac5f1/PerfectRuneIntelligence.png"}, {"name": "Perfect Mind Rune", "ex": 199.287, "div": 0.915, "ch": 153.1, "vol": 6.71, "cat": "Runes", "spark": [null, null, null, 0, 87.21, 139.3, 153.1], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVNYW5hIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/96a5dfe7d6/PerfectRuneMana.png"}, {"name": "Perfect Stone Rune", "ex": 198.63360000000003, "div": 0.912, "ch": 20.65, "vol": 0.608, "cat": "Runes", "spark": [null, null, null, null, 0, 18.84, 20.65], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVTdHVuIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/063776d28b/PerfectRuneStun.png"}, {"name": "Perfect Adept Rune", "ex": 195.06168, "div": 0.8956, "ch": 38.56, "vol": 8.96, "cat": "Runes", "spark": [null, null, null, 0, 20.2, 19.87, 38.56], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVEZXh0ZXJpdHkiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/33ddcdf769/PerfectRuneDexterity.png"}, {"name": "Essence of Hysteria", "ex": 187.41690000000003, "div": 0.8605, "ch": 47.09, "vol": 193.0, "cat": "Essences", "spark": [null, null, 0, 32.25, 57.82, 62.36, 47.09], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db3JydXB0ZWRFc3NlbmNlSHlzdGVyaWEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/91e94f1413/CorruptedEssenceHysteria.png"}, {"name": "Perfect Jeweller's Orb", "ex": 185.84874, "div": 0.8533, "ch": 23.1, "vol": 6984, "cat": "Currency", "spark": [null, null, 0, 26.88, 48.94, 33.39, 23.1], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxTb2NrZXROdW1iZXJzMDMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ac6398e6a0/CurrencyRerollSocketNumbers03.png"}, {"name": "Perfect Body Rune", "ex": 185.39136, "div": 0.8512, "ch": 61.88, "vol": 46.96, "cat": "Runes", "spark": [null, null, null, 0, 34.37, 59.81, 61.88], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVMaWZlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/77d2019212/PerfectRuneLife.png"}, {"name": "Jiquani's Soul Core of Quaking", "ex": 180.3384, "div": 0.828, "ch": 2419, "vol": 29.39, "cat": "Vaal", "spark": [null, null, 0, 321.1, 970.6, 1357, 2419], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL1JhcmVTb3VsQ29yZVNsYW1zIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/69ad233e77/RareSoulCoreSlams.png"}, {"name": "Perfect Glacial Rune", "ex": 178.18218000000002, "div": 0.8181, "ch": 62.11, "vol": 20.04, "cat": "Runes", "spark": [null, null, null, 0, 32.02, 47.82, 62.11], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVDb2xkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5f8f2f9b29/PerfectRuneCold.png"}, {"name": "Perfect Iron Rune", "ex": 176.94072, "div": 0.8124, "ch": 114.0, "vol": 221.8, "cat": "Runes", "spark": [null, null, null, 0, 42.66, 95.59, 114.0], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVFbmhhbmNlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/4e46d225f8/PerfectRuneEnhance.png"}, {"name": "Perfect Desert Rune", "ex": 174.84984, "div": 0.8028, "ch": 86.36, "vol": 35.46, "cat": "Runes", "spark": [null, null, null, 0, 60.0, 68.01, 86.36], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVGaXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/b398960637/PerfectRuneFire.png"}, {"name": "Perfect Storm Rune", "ex": 174.24, "div": 0.8, "ch": 67.87, "vol": 23.47, "cat": "Runes", "spark": [null, null, null, 0, 36.89, 53.56, 67.87], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvUGVyZmVjdFJ1bmVMaWdodG5pbmciLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/d08ab44bac/PerfectRuneLightning.png"}, {"name": "Vaal Catalysing Infuser", "ex": 146.75364, "div": 0.6738, "ch": 192.9, "vol": 165.2, "cat": "Vaal", "spark": [null, null, 0, 1.43, 43.67, 112.8, 192.9], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL1ZhYWxDYXRhbHlzdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/1c9f7be28c/VaalCatalyst.png"}, {"name": "Astrid's Creativity", "ex": 137.60604, "div": 0.6318, "ch": 87.16, "vol": 337.3, "cat": "Runes", "spark": [null, null, 0, 5.32, 46.79, 70.98, 87.16], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lMSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/96e9eecf72/GameWarpRune1.png"}, {"name": "Crystallised Corruption", "ex": 135.34091999999998, "div": 0.6214, "ch": 814.8, "vol": 388.2, "cat": "Vaal", "spark": [null, null, 0, 99.71, 204.0, 509.8, 814.8], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkNyeXN0YWxsaXNlZENvcnJ1cHRpb24iLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/7bb759396f/IncursionCrystallisedCorruption.png"}, {"name": "Greater Vision Rune", "ex": 128.00106, "div": 0.5877, "ch": 648.6, "vol": 93.65, "cat": "Runes", "spark": [null, null, 0, -15.35, 98.94, 280.4, 648.6], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvQWNjdXJhY3lSdW5lVGllcjIiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/88ab9b96b4/AccuracyRuneTier2.png"}, {"name": "Vaal Cultivation Orb", "ex": 125.93196000000002, "div": 0.5782, "ch": 47.29, "vol": 457.0, "cat": "Vaal", "spark": [null, null, 0, 6.74, 53.52, 58.8, 47.29], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkhpc3RvcmljVmFhbE9yYiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/07d4d75931/IncursionHistoricVaalOrb.png"}, {"name": "Citaqualotl's Thesis", "ex": 92.63034, "div": 0.4253, "ch": 135.3, "vol": 1.21, "cat": "Vaal", "spark": [null, null, null, 0, 109.1, 564.8, 135.3], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUGVyZmVjdFNvdWxDb3Jlcy9Tb3VsQ29yZVNhY3JpZmljZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3992461883/SoulCoreSacrifice.png"}, {"name": "Perfect Essence of Battle", "ex": 85.18158000000001, "div": 0.3911, "ch": 0.77, "vol": 770.5, "cat": "Essences", "spark": [null, null, 0, -3.55, -17.36, -15.43, 0.77], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9BdHRhY2tFc3NlbmNlUGVyZmVjdCIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/4e86ee5d8d/AttackEssencePerfect.png"}, {"name": "Soul Core of Puhuarte", "ex": 81.89280000000001, "div": 0.376, "ch": 281.3, "vol": 106.0, "cat": "Vaal", "spark": [null, null, 0, 87.46, 132.7, 459.9, 281.3], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZUZpcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/6390ebeaa6/GreaterSoulCoreFire.png"}, {"name": "Greater Rune of Nobility", "ex": 81.60966, "div": 0.3747, "ch": 39.62, "vol": 11.18, "cat": "Runes", "spark": [null, null, null, 0, 30.81, 157.7, 39.62], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUnVuZXMvTGlnaHRuaW5nUnVuZVNwZWNpYWw0Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5ffcde6ca9/LightningRuneSpecial4.png"}, {"name": "Vaal Blacksmith's Infuser", "ex": 81.37008, "div": 0.3736, "ch": 73.39, "vol": 276.6, "cat": "Vaal", "spark": [null, null, 0, 52.38, 64.91, 108.4, 73.39], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL1ZhYWxCbGFja3NtaXRoc1doZXRzdG9uZSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/193a2f8085/VaalBlacksmithsWhetstone.png"}, {"name": "Kolr's Hunt", "ex": 68.25852, "div": 0.3134, "ch": 236.5, "vol": 85.49, "cat": "Runes", "spark": [null, null, 0, 41.99, 96.31, 136.9, 236.5], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lRGV4Iiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/27b68d6b1e/GameWarpRuneDex.png"}, {"name": "Soul Core of Tacati", "ex": 67.25664, "div": 0.3088, "ch": 845.0, "vol": 403.7, "cat": "Vaal", "spark": [null, null, 0, 71.86, 335.6, 624.2, 845.0], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZUNoYW9zIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/cd9c4fb0a7/GreaterSoulCoreChaos.png"}, {"name": "Serle's Triumph", "ex": 62.70462, "div": 0.2879, "ch": 102.1, "vol": 16.5, "cat": "Runes", "spark": [null, null, 0, -5.4, 22.63, 78.13, 102.1], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lMiIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/4a1b9c272c/GameWarpRune2.png"}, {"name": "Masterwork Rune", "ex": 60.809760000000004, "div": 0.2792, "ch": 453.1, "vol": 718.5, "cat": "Runes", "spark": [null, null, 0, 72.95, 239.7, 306.0, 453.1], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvVXBncmFkZVJ1bmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/3f224b0821/UpgradeRune.png"}, {"name": "Architect's Orb", "ex": 59.06736, "div": 0.2712, "ch": 45.19, "vol": 188.2, "cat": "Vaal", "spark": [null, null, 0, -32.19, -3.94, 23.9, 45.19], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSW5jdXJzaW9uQ3JhZnRpbmdPcmJzL0luY3Vyc2lvbkdyZWF0ZXJWYWFsT3JiIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/7ba6f79f63/IncursionGreaterVaalOrb.png"}, {"name": "Soul Core of Quipolatl", "ex": 57.80412000000001, "div": 0.2654, "ch": 425.2, "vol": 77.09, "cat": "Vaal", "spark": [null, null, 0, 217.1, 331.1, 319.7, 425.2], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL0dyZWF0ZXJTb3VsQ29yZVNwZWVkIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d4967ad0f1/GreaterSoulCoreSpeed.png"}, {"name": "Katla's Gloom", "ex": 55.82214, "div": 0.2563, "ch": 259.9, "vol": 25.67, "cat": "Runes", "spark": [null, null, 0, 43.53, 118.8, 135.4, 259.9], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvR2FtZVdhcnBSdW5lQ2hhb3MiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/c59f912034/GameWarpRuneChaos.png"}, {"name": "Jiquani's Soul Core of Squalls", "ex": 51.5097, "div": 0.2365, "ch": 85.73, "vol": 2.8, "cat": "Vaal", "spark": [null, null, null, 0, -24.85, -15.76, 85.73], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bENvcmVzL1JhcmVTb3VsQ29yZVdpbmQiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/48023bf3ae/RareSoulCoreWind.png"}, {"name": "Essence of Horror", "ex": 49.72374000000001, "div": 0.2283, "ch": 87.46, "vol": 34.51, "cat": "Essences", "spark": [null, null, null, 0, 14.67, 27.83, 87.46], "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXNzZW5jZS9Db3JydXB0ZWRFc3NlbmNlSG9ycm9yIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6b3b256279/CorruptedEssenceHorror.png"}], "div": 217.8, "league": "Conquerors of Wraeclast"}); }
+if (demo === "guide") { state.tab = "guide"; el.charState({ log_found: true, name: "BlitzSchlaeger", class: "Martial Artist", level: 7, session_minutes: 47, levels_gained: 6, deaths: 1, maps_done: 0, maps_per_hour: 0, zones_visited: 9,
+  level_advice: "Your level fits this area. Full experience.", zone: { name: "The Grelwood", act: 1, area_level: 4, kind: "campaign", waypoint: true, exits: ["Clearfell", "The Red Vale", "The Grim Tangle"], next_story: "The Red Vale", act_progress: [4, 16] } }); render(); }
+if (demo === "settings") { state.tab = "settings"; el.settings({ league: "", side: "right", edge_margin: 980, top_margin: 140, advanced_copy: true, hide_on_leave: true, poesessid: "", scale: 1, client_log: "" }, "Conquerors of Wraeclast"); render(); }
+send({ cmd: "ui-ready" });
+</script>
+</body>
+</html>
