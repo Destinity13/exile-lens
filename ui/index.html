@@ -198,7 +198,11 @@ footer > span > img.ci { height: 17px; vertical-align: -4px; }
 /* ---- settings ---- */
 nav .grip { cursor: move; }
 /* Windows: the window is exactly the panel (no see-through margin), the glow sits inside */
-.solid body { padding: 0; background: var(--abyss); }
+html.solid, .solid body { background: var(--abyss); }
+.solid body { padding: 0; }
+/* the page itself scrolls with the wheel; its own scrollbar would only eat panel width */
+html::-webkit-scrollbar { width: 0; height: 0; }
+html { overflow-x: hidden; }
 .solid .panel { width: 498px; box-shadow: none; }
 .solid .panel.hl { box-shadow: inset 0 0 0 2px var(--hl), inset 0 0 26px -8px var(--hl); animation: none; }
 ::-webkit-scrollbar { width: 7px; } ::-webkit-scrollbar-thumb { background: #2f261c; } ::-webkit-scrollbar-track { background: transparent; }
