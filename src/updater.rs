@@ -70,8 +70,16 @@ fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(10)).timeout(Duration::from_secs(120)).user_agent(crate::trade::USER_AGENT).build()
 }
 
+/// Developer test only: with EXILE_LENS_DEBUG set, EXILE_LENS_UPDATE_BASE points the updater at
+/// a local test server instead of GitHub. Without the debug switch it is ignored.
+fn test_base() -> Option<String> {
+    std::env::var_os("EXILE_LENS_DEBUG")?;
+    std::env::var("EXILE_LENS_UPDATE_BASE").ok().filter(|b| b.starts_with("http://127.0.0.1:"))
+}
+
 fn asset_url(release: &Value, name: &str) -> Option<String> {
-    release["assets"].as_array()?.iter().find(|a| a["name"].as_str() == Some(name)).and_then(|a| a["browser_download_url"].as_str()).filter(|u| u.starts_with(DOWNLOAD_PREFIX)).map(String::from)
+    let prefix = test_base().unwrap_or_else(|| DOWNLOAD_PREFIX.to_string());
+    release["assets"].as_array()?.iter().find(|a| a["name"].as_str() == Some(name)).and_then(|a| a["browser_download_url"].as_str()).filter(|u| u.starts_with(&prefix)).map(String::from)
 }
 
 fn download(url: &str) -> Result<Vec<u8>, String> {
@@ -84,9 +92,16 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
     Ok(buf)
 }
 
+/// The program file as it was started. Remembered once, because after the swap the running
+/// process belongs to the renamed old file and would otherwise point at that.
+fn exe_path() -> Result<std::path::PathBuf, String> {
+    static EXE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    EXE.get_or_init(|| std::env::current_exe().ok()).clone().ok_or_else(|| "program file not found".to_string())
+}
+
 /// Removes the program file of the previous version (left in place during an update).
 pub fn cleanup() {
-    if let Ok(exe) = std::env::current_exe() {
+    if let Ok(exe) = exe_path() {
         let _ = std::fs::remove_file(old_path(&exe));
     }
 }
@@ -101,7 +116,7 @@ fn old_path(exe: &std::path::Path) -> std::path::PathBuf {
 pub fn start(sv: Services) {
     cleanup();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(20));
+        std::thread::sleep(Duration::from_secs(if test_base().is_some() { 3 } else { 20 }));
         loop {
             run(&sv, false);
             std::thread::sleep(Duration::from_secs(6 * 3600));
@@ -138,7 +153,8 @@ fn check(sv: &Services, force_install: bool) {
     }
     let current = env!("CARGO_PKG_VERSION");
     set(sv, "checking", "", "");
-    let release: Value = match agent().get(API).set("Accept", "application/vnd.github+json").call() {
+    let api = test_base().map_or(API.to_string(), |b| format!("{b}/latest.json"));
+    let release: Value = match agent().get(&api).set("Accept", "application/vnd.github+json").call() {
         Ok(r) => match r.into_json() {
             Ok(v) => v,
             Err(_) => return set(sv, "failed", "", "Could not read the release list"),
@@ -179,7 +195,7 @@ fn install(release: &Value) -> Result<(), String> {
     if got != want {
         return Err("The download does not match its checksum, nothing was changed".into());
     }
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe = exe_path()?;
     let new = exe.with_extension("new");
     std::fs::write(&new, &bytes).map_err(|e| format!("Cannot write into the program folder: {e}"))?;
     #[cfg(unix)]
@@ -204,7 +220,7 @@ pub fn spawn_new() -> bool {
         return false;
     }
     crate::platform::before_restart();
-    match std::env::current_exe() {
+    match exe_path() {
         Ok(exe) => std::process::Command::new(exe).arg("--after-update").spawn().is_ok(),
         Err(_) => false,
     }
