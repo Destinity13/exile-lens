@@ -197,6 +197,11 @@ footer > span > img.ci { height: 17px; vertical-align: -4px; }
 
 /* ---- settings ---- */
 nav .grip { cursor: move; }
+/* Windows: the window is exactly the panel (no see-through margin), the glow sits inside */
+.solid body { padding: 0; background: var(--abyss); }
+.solid .panel { width: 498px; box-shadow: none; }
+.solid .panel.hl { box-shadow: inset 0 0 0 2px var(--hl), inset 0 0 26px -8px var(--hl); animation: none; }
+::-webkit-scrollbar { width: 7px; } ::-webkit-scrollbar-thumb { background: #2f261c; } ::-webkit-scrollbar-track { background: transparent; }
 .amt.unsure { color: var(--warn); }
 .unsure-note { margin-top: 10px; padding: 7px 10px; border: 1px solid var(--warn); color: var(--warn); font-size: 12.5px; background: rgba(207,106,79,.07); }
 .acts button.go { border-color: var(--warn); color: var(--warn); }
@@ -745,6 +750,8 @@ function deLig(root) {
 }
 // The page is designed 500 px wide. Whatever size the window really has (desktop scaling, DPI,
 // the size setting), the content is scaled so it fills the window width exactly.
+const SOLID = /Windows/.test(navigator.userAgent);
+if (SOLID) document.documentElement.classList.add("solid");
 function fit() {
   const w = window.innerWidth;
   if (w > 50) document.documentElement.style.zoom = w / 500;
@@ -755,7 +762,7 @@ let sentH = 0;
 function reportSize() {
   const b = app.getBoundingClientRect();
   if (b.right <= 0) return;
-  const r = Math.round(((b.bottom + 26) / (b.right + 18)) * 1000) / 1000;
+  const r = Math.round(((b.bottom + (SOLID ? 0 : 26)) / (b.right + (SOLID ? 0 : 18))) * 1000) / 1000;
   if (r !== sentH) { sentH = r; send({ cmd: "size", r }); }
 }
 new MutationObserver(() => { deLig(app); requestAnimationFrame(reportSize); }).observe(app, { childList: true, subtree: true });

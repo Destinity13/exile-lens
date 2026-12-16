@@ -302,7 +302,6 @@ fn run() {
     let window = WindowBuilder::new()
         .with_title("Exile Lens")
         .with_decorations(false)
-        .with_transparent(true)
         .with_always_on_top(true)
         .with_skip_taskbar(true)
         .with_resizable(false)
@@ -325,7 +324,8 @@ fn run() {
         })
         // on Windows a custom scheme is reached as http://<scheme>.<host>/
         .with_url("http://el.app/index.html")
-        .with_transparent(true)
+        // the window is exactly the panel, so it is simply dark (no see-through parts)
+        .with_background_color((14, 12, 10, 255))
         // the short item sounds play without a click first
         .with_autoplay(true)
         .with_ipc_handler(move |req| {
