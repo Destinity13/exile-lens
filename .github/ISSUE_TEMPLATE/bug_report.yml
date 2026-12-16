@@ -1,0 +1,46 @@
+name: Bug report
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping. A screenshot of the panel and the log file make fixing much faster.
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options: [Windows 11, Windows 10, Linux KDE Plasma, Linux other desktop, Steam Deck]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Exile Lens version
+      description: Shown in the settings (⚙) at "Update automatically".
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, what did you see?
+    validations:
+      required: true
+  - type: textarea
+    id: item
+    attributes:
+      label: Item text (if it is about one item)
+      description: Hover the item in game, press Ctrl+Alt+C and paste here.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "Windows: %APPDATA%\\exile-lens\\run.log. Linux: run.log next to the program. The last 30 lines are enough."
+      render: text
+  - type: textarea
+    id: shots
+    attributes:
+      label: Screenshots
+      description: Drag images in here.

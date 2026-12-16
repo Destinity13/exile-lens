@@ -161,6 +161,13 @@ cargo build --release
 Linux needs the development packages of GTK 3, WebKitGTK 4.1 and gtk-layer-shell. Windows needs the
 MSVC toolchain and the WebView2 runtime, which Windows 10 and 11 already have.
 
+## Roadmap
+
+- **Build aware checks.** Paste a Path of Building code (Mobalytics, poe.ninja and most build sites offer one) and Exile Lens tells you which rolls matter for your build, marks items that fit and says when an item beats what you wear.
+- Desktop notifications on Windows.
+
+See the [changelog](CHANGELOG.md) for what changed in each version.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Third-party material is listed in [THIRD-PARTY.md](THIRD-PARTY.md).

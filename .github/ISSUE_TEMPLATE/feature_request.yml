@@ -1,0 +1,11 @@
+name: Idea
+description: Suggest something new
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should Exile Lens do, and in which situation would it help you?
+    validations:
+      required: true
