@@ -26,7 +26,7 @@ html, body { font-variant-ligatures: none; font-feature-settings: "liga" 0, "cli
 .panel::after { content: ""; position: absolute; inset: 3px; border: 1px solid rgba(184,148,90,.22); pointer-events: none; }
 
 nav { display: flex; background: #0a0807; border-bottom: 1px solid var(--seam); position: relative; z-index: 1; }
-nav button { all: unset; flex: 1; text-align: center; padding: 9px 0 8px; font: 14px "Fontin SmallCaps", serif; color: var(--ash); cursor: pointer; position: relative; }
+nav button { all: unset; flex: 1; text-align: center; padding: 9px 0 8px; font: 13px "Fontin SmallCaps", serif; letter-spacing: -.1px; color: var(--ash); cursor: pointer; position: relative; }
 nav button + button { border-left: 1px solid #17120d; }
 nav button:hover { color: var(--text); }
 nav button.on { color: var(--brass-hi); background: linear-gradient(#1a140e, #0e0b08); }
@@ -81,6 +81,7 @@ img.ci { height: 1.35em; vertical-align: -0.38em; margin: 0 1px 0 3px; filter: d
 .acts button { all: unset; flex: 1; text-align: center; padding: 6px 0 5px; font: 13.5px "Fontin SmallCaps", serif; color: var(--vellum); cursor: pointer;
   background: linear-gradient(#2a2117, #17120c); border: 1px solid #4a3b28; }
 .acts button:hover { border-color: var(--brass); }
+.acts button.pk { border-color: rgba(255,122,182,.6); color: #ff9cc8; }
 .acts button.on { border-color: var(--brass); color: var(--brass-hi); }
 .acts button:focus-visible { outline: 1px solid var(--brass-hi); }
 
@@ -206,6 +207,24 @@ html { overflow-x: hidden; }
 .solid .panel { width: 498px; box-shadow: none; }
 .solid .panel.hl { box-shadow: inset 0 0 0 2px var(--hl), inset 0 0 26px -8px var(--hl); animation: none; }
 ::-webkit-scrollbar { width: 7px; } ::-webkit-scrollbar-thumb { background: #2f261c; } ::-webkit-scrollbar-track { background: transparent; }
+.b-build { --bc: #ff7ab6; } .panel.hl-build { --hl: #ff7ab6; }
+.bfit .head { display: flex; justify-content: space-between; align-items: baseline; }
+.bfit .big { font: 22px "Fontin SmallCaps", serif; color: #ff9cc8; }
+.bfit .big.meh { color: var(--ash); }
+.bfit .vs { color: var(--ash); font-size: 12.5px; margin-top: 2px; }
+.bfit ul { list-style: none; margin: 8px 0 0; padding: 0; columns: 2; column-gap: 14px; }
+.bfit li { font-size: 12.5px; padding: 1px 0; break-inside: avoid; }
+.bfit li.up { color: var(--v-good); } .bfit li.down { color: var(--warn); }
+.bfit .wear { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.mt .bmk { display: inline-block; margin-left: 6px; font: 11px "Fontin SmallCaps", serif; color: #ff9cc8; border: 1px solid rgba(255,122,182,.45); padding: 0 5px; vertical-align: 1px; }
+.bslot { display: grid; grid-template-columns: 92px 1fr; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--seam2); font-size: 13px; }
+.bslot:first-child { border-top: 0; }
+.bslot .s { color: var(--ash); font: 12.5px "Fontin SmallCaps", serif; }
+.bslot .n { color: var(--rare); } .bslot .n.Unique { color: var(--unique, #af6025); } .bslot .n.Magic { color: #8888ff; } .bslot .n.Normal { color: var(--text); }
+.bslot .m { grid-column: 2; color: var(--mod, #8888ff); font-size: 12px; }
+.bslot .w { grid-column: 2; color: var(--v-good); font-size: 12px; }
+.bnote { margin-top: 10px; padding: 7px 10px; font-size: 12.5px; border: 1px solid var(--seam); color: var(--text); }
+.bnote.err { border-color: var(--warn); color: var(--warn); } .bnote.ok { border-color: var(--v-good); color: var(--v-good); }
 .amt.unsure { color: var(--warn); }
 .unsure-note { margin-top: 10px; padding: 7px 10px; border: 1px solid var(--warn); color: var(--warn); font-size: 12.5px; background: rgba(207,106,79,.07); }
 .acts button.go { border-color: var(--warn); color: var(--warn); }
@@ -213,7 +232,7 @@ html { overflow-x: hidden; }
 @keyframes waitp { from { opacity: .35; } to { opacity: 1; } }
 button.lnk { all: unset; color: var(--brass-hi); cursor: pointer; border-bottom: 1px solid var(--seam); }
 button.lnk:hover { border-color: var(--brass); }
-nav .cog { flex: 0 0 34px; font-family: "Fontin", serif; font-size: 16px; }
+nav .cog { flex: 0 0 30px; font-family: "Fontin", serif; font-size: 16px; }
 .form { padding: 6px 16px 12px; }
 .form label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #1d1711; font-size: 13.5px; }
 .form label small { grid-column: 1 / 3; color: var(--ash2); font-size: 12px; margin-top: -4px; }
@@ -320,7 +339,7 @@ function ladder(m, v) {
 }
 
 function nav() {
-  const t = [["price", "Price"], ["market", "Market"], ["char", "Character"], ["guide", "Guide"]];
+  const t = [["price", "Price"], ["build", "Build"], ["market", "Market"], ["char", "Character"], ["guide", "Guide"]];
   return `<nav>${t.map(([id, n]) => `<button class="${state.tab === id ? "on" : ""}" data-tab="${id}">${n}</button>`).join("")}<button class="cog ${state.tab === "settings" ? "on" : ""}" data-tab="settings" title="Settings" aria-label="Settings">⚙</button><button class="cog grip" data-grip title="Hold and drag to move the panel" aria-label="Move panel">✥</button><button class="cog" data-act="close" title="Close" aria-label="Close">✕</button></nav>`;
 }
 
@@ -413,12 +432,13 @@ function renderPrice(d) {
     const af = m.kind === "Implicit" ? ["", "impl"] : m.kind === "Fractured" ? ["F", "frac"] : m.kind === "Desecrated" ? ["D", "desec"] : m.kind === "Rune" ? ["R", "rune"] : m.affix === "prefix" ? ["P", "pre"] : m.affix === "suffix" ? ["S", "suf"] : ["", ""];
     const rowCls = { Implicit: "impl", Fractured: "frac", Desecrated: "desec", Rune: "rune" }[m.kind] || "";
     let why = "";
+    const bm = d.build && (d.build.matched || []).includes(m.text) ? `<span class="bmk" title="Your build wants this stat">build</span>` : "";
     if (m.impact) why = `<span class="why hot">${esc(m.impact)}</span>`;
     else if (m.dropped) why = `<span class="why">Barely affects the price</span>`;
     else if (m.note) why = `<span class="why">${esc(m.note)}</span>`;
     else if (m.best_at_ilvl && m.tier && m.tier > m.best_at_ilvl && m.tier_count) why = "";
     const vd = v ? `<div class="vd v-${v.cls}">${v.word}${m.tier != null ? `<small>Tier ${m.tier}${m.tier_count ? ` of ${m.tier_count}` : ""}</small>` : ""}</div>` : `<div></div>`;
-    return `<div class="mod ${rowCls}${m.tier === 1 && m.kind !== "Implicit" ? " t1" : ""}"><div class="af ${af[1]}" title="${af[1] === "pre" ? "Prefix" : af[1] === "suf" ? "Suffix" : ""}">${af[0]}</div><div class="mt">${esc(m.text)}${why}</div>${vd}${v ? ladder(m, v) : ""}</div>`;
+    return `<div class="mod ${rowCls}${m.tier === 1 && m.kind !== "Implicit" ? " t1" : ""}"><div class="af ${af[1]}" title="${af[1] === "pre" ? "Prefix" : af[1] === "suf" ? "Suffix" : ""}">${af[0]}</div><div class="mt">${esc(m.text)}${bm}${why}</div>${vd}${v ? ladder(m, v) : ""}</div>`;
   }).join("");
   let craft = "";
   const s = d.summary;
@@ -433,7 +453,7 @@ function renderPrice(d) {
   const filtered = (d.listings || []).filter((l) => !l.kept).length;
   const lsSec = ls ? `<section><h2>Current offers<small>${d.total ? `${d.total} online, ` : ""}${filtered ? `${filtered} ignored` : "cheapest first"}</small></h2><table>${ls}</table></section>` : "";
   const hl = highlights(d); state.glow = hl.map((x) => x[0]);
-  return nav() + header(it) + badges(hl) + price + compareSec(d) + modsSec + lsSec + foot(d);
+  return nav() + header(it) + badges(hl) + price + buildSec(d) + compareSec(d) + modsSec + lsSec + foot(d);
 }
 
 let FOOT = { league: "", div: 0 };
@@ -493,11 +513,47 @@ function highlights(d) {
   if (s && (s.open_prefix + s.open_suffix) > 0 && d.score != null && d.score >= 65 && !it.corrupted) out.push(["craft", "Great crafting base"]);
   if (d.kind === "unique" && d.ninja && d.ninja.listings > 0 && d.ninja.listings < 4) out.push(["rare", "Rarely listed"]);
   if (d.kind === "eval" && d.estimate && d.estimate.confidence === "low") out.push(["unsure", "Uncertain price"]);
+  const f = d.build;
+  if (f && (f.uses_unique || f.better || (f.of && f.hit >= Math.max(2, Math.ceil(f.of * 0.6))))) out.unshift(["build", f.uses_unique ? "In your build" : f.better ? "Upgrade for your build" : "Fits your build"]);
   return out;
 }
+/* ---------------- build aware checks ---------------- */
+let BUILD = null, BUILDMSG = null;
+send({ cmd: "build-get" });
+function buildSec(d) {
+  const f = d.build; if (!f) return "";
+  const wearBtns = (f.slots || []).map((sl) => `<button data-wear="${esc(sl)}">${(f.slots || []).length > 1 ? `I wear this as ${esc(sl)}` : "I wear this"}</button>`).join("");
+  if (f.uses_unique) return `<section class="bfit"><h2>Your build<small>${esc(f.class)}</small></h2><div class="big">Your build uses this unique</div><div class="vs">It belongs in your ${esc(f.slot || "")} slot.</div><div class="acts wear">${wearBtns}</div></section>`;
+  if (d.item && d.item.rarity === "Unique") return "";
+  const hit = f.hit || 0, of = f.of || 0;
+  const vs = f.against === "worn" ? `compared with what you wear: ${esc(f.against_name)}` : f.against === "build" ? `compared with the build's item: ${esc(f.against_name)}` : "";
+  const del = (f.deltas || []).map((x) => `<li class="${x.up ? "up" : "down"}">${x.up ? "▲" : "▼"} ${esc(x.text)}</li>`).join("");
+  const head = !of ? "Nothing your build asks for here" : f.better ? "Upgrade for your build" : hit ? `Fits ${hit} of ${of} stats your build wants` : "Not what your build wants";
+  return `<section class="bfit"><h2>Your build<small>${esc(f.class)}</small></h2>
+    <div class="head"><div class="big${f.better || hit >= Math.max(2, of / 2) ? "" : " meh"}">${head}</div><div class="vs">${of ? `${hit} / ${of}` : ""}</div></div>
+    ${vs ? `<div class="vs">${vs}</div>` : ""}${del ? `<ul>${del}</ul>` : ""}
+    <div class="acts wear">${wearBtns}</div></section>`;
+}
+function renderBuild() {
+  const b = BUILD && BUILD.build, worn = (BUILD && BUILD.worn) || {};
+  const note = BUILDMSG ? `<div class="bnote ${BUILDMSG.ok ? "ok" : "err"}">${esc(BUILDMSG.text)}</div>` : "";
+  const how = `<div class="connect"><b>Load your build</b>Copy the Path of Building code of your build (Mobalytics, poe.ninja, Maxroll and most build guides have a "Copy PoB" button, or copy a pobb.in or poe.ninja/pob link), then click the button. Exile Lens then shows on every Alt+E which rolls your build wants and whether the item beats what you wear.</div>`;
+  if (!b) return nav() + `<section><h2>Your build<small>none loaded</small></h2>${how}<div class="acts"><button data-act="build-import" class="pk">Import build from clipboard</button></div>${note}</section>` + foot(state.data);
+  const order = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt", "Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"];
+  const items = [...b.items].sort((x, y) => (order.indexOf(x.slot) + 99) % 99 - (order.indexOf(y.slot) + 99) % 99);
+  const rows = items.map((it) => `<div class="bslot"><div class="s">${esc(it.slot)}</div><div class="n ${esc(it.rarity)}">${esc(it.name)}${it.base && it.base !== it.name ? ` <span style="color:var(--ash)">${esc(it.base)}</span>` : ""}</div>
+    ${it.rarity !== "Unique" ? `<div class="m">${it.mods.slice(0, 4).map(esc).join(", ")}${it.mods.length > 4 ? ", \u2026" : ""}</div>` : ""}
+    ${worn[it.slot] ? `<div class="w">You wear: ${esc(worn[it.slot])} <button class="lnk" data-unwear="${esc(it.slot)}">forget</button></div>` : ""}</div>`).join("");
+  return nav() + `<section><h2>Your build<small>level ${b.level || "?"}</small></h2>
+    <div style="font:20px 'Fontin SmallCaps',serif;color:var(--vellum)">${esc(b.ascendancy || b.class)}${b.main_skill ? ` <span style="color:var(--ash);font-size:15px">${esc(b.main_skill)}</span>` : ""}</div>${note}
+    <div class="acts"><button data-act="build-import">Import another build</button><button data-act="build-clear">Remove build</button></div></section>
+    <section><h2>Target gear<small>from the build</small></h2>${rows}<div class="alt" style="color:var(--ash2);font-size:12px;margin-top:8px">Check an item you wear with Alt+E and click "I wear this": later checks compare against it.</div></section>` + foot(state.data);
+}
+
 /* A short, quiet sound for special items, made here (no sound files). One per kind. */
 let AC = null;
 const TUNES = {
+  build: { wave: "triangle", notes: [[587.3, 0], [740, 0.08], [880, 0.16], [1174.7, 0.24]], len: 0.55 },
   jackpot: { wave: "sine", notes: [[659.3, 0], [830.6, 0.09], [987.8, 0.18], [1318.5, 0.27]], len: 0.9 },
   value: { wave: "sine", notes: [[659.3, 0], [987.8, 0.11]], len: 0.6 },
   top: { wave: "triangle", notes: [[880, 0], [1318.5, 0.02]], len: 0.7 },
@@ -524,11 +580,13 @@ function chime(kind) {
 function soundFor(d, kinds) {
   if (kinds.includes("deadly")) return "deadly";
   const div = d.div_in_ex || 0, val = d.estimate ? d.estimate.fair : d.ninja ? d.ninja.exalted : null;
-  if (kinds.includes("value")) return val != null && div && val >= div * 50 ? "jackpot" : "value";
+  if (kinds.includes("value") && val != null && div && val >= div * 50) return "jackpot";
+  if (kinds.includes("build")) return "build";
+  if (kinds.includes("value")) return "value";
   return ["top", "craft", "rare"].find((k) => kinds.includes(k)) || null;
 }
 function applyGlow(kinds) {
-  app.classList.remove("hl", "hl-value", "hl-top", "hl-craft", "hl-deadly");
+  app.classList.remove("hl", "hl-value", "hl-top", "hl-craft", "hl-deadly", "hl-build");
   if (!kinds.length) return;
   void app.offsetWidth; // restart the pulse
   app.classList.add("hl", "hl-" + kinds[0]);
@@ -702,6 +760,7 @@ function render() {
   if (state.tab === "market") { app.innerHTML = renderMarket(); const i = document.getElementById("mkq"); if (i && state.focusSearch) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return; }
   if (state.tab === "char" && !(d && d.view === "char")) { app.innerHTML = renderCharLive(); return; }
   if (state.tab === "guide") { app.innerHTML = renderGuide(); return; }
+  if (state.tab === "build") { app.innerHTML = renderBuild(); return; }
   if (state.tab === "stash") { app.innerHTML = renderStash(); return; }
   if (state.tab === "settings") { app.innerHTML = renderSettings(); return; }
   if (state.tab === "char" && d && d.view === "char") app.innerHTML = renderChar(d);
@@ -723,6 +782,8 @@ app.addEventListener("click", (ev) => {
   if (ev.target.closest("input")) return;
   const row = ev.target.closest("[data-row]"); if (row) { MK.open = MK.open === row.dataset.row ? null : row.dataset.row; if (MK.open) send({ cmd: "history", name: MK.open }); state.focusSearch = false; render(); return; }
   if (ev.target.closest("[data-act=close]")) { send({ cmd: "hide", force: true }); return; }
+  const wr = ev.target.closest("[data-wear]"); if (wr) { send({ cmd: "wear", slot: wr.dataset.wear }); wr.textContent = "Saved as worn"; return; }
+  const uw = ev.target.closest("[data-unwear]"); if (uw) { send({ cmd: "unwear", slot: uw.dataset.unwear }); return; }
   const t = ev.target.closest("[data-tab],[data-act]");
   if (!t) return;
   if (t.dataset.tab) { applyGlow([]); state.tab = t.dataset.tab; send({ cmd: "tab", tab: t.dataset.tab }); render(); return; }
@@ -732,6 +793,8 @@ app.addEventListener("click", (ev) => {
   if (a === "pin") { state.pinned = !state.pinned; PINNED = state.pinned ? state.data : null; send({ cmd: "pin", on: state.pinned }); render(); }
   if (a === "unpin-cmp") { PINNED = null; render(); }
   if (a === "update-check" || a === "update-install") send({ cmd: a });
+  if (a === "build-import") { BUILDMSG = { ok: true, text: "Reading the build\u2026" }; render(); send({ cmd: "build-import" }); }
+  if (a === "build-clear") { BUILDMSG = null; send({ cmd: "build-clear" }); }
   if (a === "restart") send({ cmd: "restart", force: true });
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") send({ cmd: "hide", force: true }); });
@@ -793,6 +856,8 @@ window.el = {
   weightDone() { if (state.weighing) state.weighing.finished = true; render(); },
   render(d) { if (d.icons) Object.assign(ICONS, d.icons); state.weighing = null; if (!d.pending) remember(d); state.data = d; state.tab = d.view === "char" ? "char" : "price"; inside = false; state.glow = []; render(); applyGlow(state.glow || []); if (!d.pending) chime(soundFor(d, state.glow || [])); },
   loading(item) { state.tab = "price"; const keep = state.data; state.data = Object.assign({}, keep || {}, { item_icon: null }); app.innerHTML = nav() + (item ? header(item) : "") + msg("Reading the market", "Searching listings like this item, cheapest first.") + foot(keep); state.data = keep; },
+  buildState(o, m) { BUILD = o; if (m) BUILDMSG = m; if (state.tab === "build") render(); },
+  refit(f) { if (state.data) { state.data.build = f; if (state.tab === "price") { render(); const hl = highlights(state.data); applyGlow(hl.map((x) => x[0])); } } },
   about(a) { ABOUT = a; if (state.tab === "settings" || ["ready", "available"].includes(a.update && a.update.status)) render(); },
   status(s) { const f = app.querySelector("footer span:last-child"); if (f) f.textContent = s; },
 };

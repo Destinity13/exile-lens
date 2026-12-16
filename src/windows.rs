@@ -75,6 +75,10 @@ pub fn open_url(u: &str) {
     let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", u]).spawn();
 }
 
+pub fn get_clipboard() -> Option<String> {
+    arboard::Clipboard::new().ok()?.get_text().ok()
+}
+
 pub fn set_clipboard(t: &str) {
     if let Ok(mut cb) = arboard::Clipboard::new() {
         let _ = cb.set_text(t.to_string());
@@ -280,7 +284,7 @@ impl Shell for WinShell {
         self.drag = Some((p.x, p.y, r.left, r.top));
     }
     fn read_clip(&mut self, reply: mpsc::Sender<Option<String>>) {
-        let _ = reply.send(None);
+        let _ = reply.send(get_clipboard());
     }
     fn quit(&mut self) {
         self.quit = true;

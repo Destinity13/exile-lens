@@ -83,8 +83,17 @@ impl Ninja {
                 crate::trade::urlencode(&self.league)
             );
             let v: serde_json::Value = match self.agent.get(&url).call() {
-                Ok(r) => r.into_json().map_err(|e| e.to_string())?,
-                Err(_) => continue,
+                Ok(r) => match r.into_json() {
+                    Ok(v) => v,
+                    Err(e) => {
+                        eprintln!("[ninja] {t}: unreadable answer: {e}");
+                        continue;
+                    }
+                },
+                Err(e) => {
+                    eprintln!("[ninja] {t}: {e}");
+                    continue;
+                }
             };
             if *t == "Currency" {
                 if let Some(r) = v["core"]["rates"]["exalted"].as_f64() {

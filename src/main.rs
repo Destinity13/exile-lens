@@ -5,6 +5,7 @@
 //! Client.txt, read-only.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod build;
 mod clientlog;
 #[cfg(unix)]
 mod clipboard;

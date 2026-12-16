@@ -75,6 +75,10 @@ pub fn open_url(u: &str) {
     let _ = std::process::Command::new("xdg-open").arg(u).spawn();
 }
 
+pub fn get_clipboard() -> Option<String> {
+    clipboard::read()
+}
+
 pub fn set_clipboard(t: &str) {
     if let Ok(mut cb) = arboard::Clipboard::new() {
         let _ = cb.set_text(t.to_string());

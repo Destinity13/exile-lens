@@ -2,7 +2,7 @@
 //! handling and the price check itself. The window, the hotkey, the keys sent to the game and
 //! the clipboard live in the platform modules.
 
-use crate::{clientlog, config, history, icons, ninja, parser, platform, pricing, trade, updater};
+use crate::{build, clientlog, config, history, icons, ninja, parser, platform, pricing, trade, updater};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::mpsc;
@@ -54,7 +54,9 @@ pub fn panel_scale(s: &config::Settings, desktop: f64) -> f64 {
 /// Loads fresh poe.ninja prices on a copy, so a price check never waits for the download.
 pub fn refresh_shared(ninja: &Mutex<ninja::Ninja>) {
     let mut copy = lock(ninja).clone();
-    let _ = copy.refresh();
+    let r = copy.refresh();
+    let uniques: usize = copy.uniques.values().map(|v| v.len()).sum();
+    eprintln!("[ninja] league {:?}: {} prices, {} uniques, 1 div = {:.0} ex{}", copy.league, copy.prices.len(), uniques, copy.div_in_ex, r.err().map(|e| format!(", error: {e}")).unwrap_or_default());
     let mut n = lock(ninja);
     if n.league == copy.league {
         *n = copy;
@@ -92,6 +94,8 @@ pub struct Services {
     pub watch: Arc<Mutex<Vec<Value>>>,
     pub last_result: Arc<Mutex<Option<Value>>>,
     last_item: Arc<Mutex<Option<(parser::Item, f64)>>>,
+    /// the item of the newest check (for "I wear this")
+    last_parsed: Arc<Mutex<Option<parser::Item>>>,
     /// a copy + clipboard read is running (never two at once)
     busy: Arc<Mutex<bool>>,
     weighing: Arc<Mutex<bool>>,
@@ -111,6 +115,7 @@ impl Services {
             watch: Default::default(),
             last_result: Default::default(),
             last_item: Default::default(),
+            last_parsed: Default::default(),
             busy: Default::default(),
             weighing: Default::default(),
             cache: Default::default(),
@@ -139,7 +144,10 @@ impl Services {
                     .ok()
                     .and_then(|r| r.into_json::<Value>().ok())
                     .and_then(|v| v.as_array().and_then(|a| a.first()).and_then(|l| l["id"].as_str().map(String::from)))
-                    .unwrap_or_else(|| "Standard".into());
+                    .unwrap_or_else(|| {
+                        eprintln!("[ninja] league list not reachable, using Standard");
+                        "Standard".into()
+                    });
                 *lock(&sv.league) = pick;
             }
             let l = lock(&sv.league).clone();
@@ -232,6 +240,14 @@ impl Core {
                 self.command(v, shell);
             }
         }
+    }
+
+    /// The build or the worn items changed: show the current item's fit again.
+    fn refit(&mut self, shell: &mut dyn Shell) {
+        let sv = &self.sv;
+        let Some(it) = lock(&sv.last_parsed).clone() else { return };
+        let fit = build::fit(&it).unwrap_or(Value::Null);
+        shell.eval(&format!("window.el && el.refit({fit})"));
     }
 
     fn command(&mut self, v: Value, shell: &mut dyn Shell) {
@@ -397,16 +413,67 @@ impl Core {
                 let sv = sv.clone();
                 std::thread::spawn(move || {
                     let Some(item) = std::fs::read_to_string(&path).ok().and_then(|t| parser::parse(&t)) else { return };
+                    *lock(&sv.last_parsed) = Some(item.clone());
+                    let fit = build::fit(&item).unwrap_or(Value::Null);
                     let l = lock(&sv.league).clone();
                     let mut n = lock(&sv.ninja).clone();
                     let res = pricing::price_check(item, &mut n, &l, None);
-                    if let Ok(v) = serde_json::to_value(&res) {
+                    if let Ok(mut v) = serde_json::to_value(&res) {
+                        v["build"] = fit;
                         let _ = sv.tx.send(Ui::Render(v));
                     }
                 });
             }
             c if self.debug && c.starts_with("tab:") => shell.eval(&format!("state.tab={}; render()", json!(&c[4..]))),
             "ui-ready" => eprintln!("[ui] page loaded, version {}", env!("CARGO_PKG_VERSION")),
+            // ---- build aware checks ----
+            "build-get" => shell.eval(&format!("window.el && el.buildState({})", build::overview())),
+            "build-import" => {
+                // the player clicked the button: the clipboard is read once, for the build code
+                // (through the window on Linux, so it works the same in every display mode)
+                let (rtx, rrx) = mpsc::channel();
+                shell.read_clip(rtx);
+                let sv = sv.clone();
+                std::thread::spawn(move || {
+                    let text = rrx.recv_timeout(Duration::from_secs(2)).ok().flatten().filter(|t| !t.trim().is_empty()).or_else(platform::get_clipboard);
+                    let r = match text {
+                        Some(t) if !t.trim().is_empty() => build::import(&t),
+                        _ => Err("The clipboard is empty. Copy the Path of Building code first.".into()),
+                    };
+                    match &r {
+                        Ok(b) => eprintln!("[build] loaded {} {} with {} items", b.class, b.ascendancy, b.items.len()),
+                        Err(e) => eprintln!("[build] import failed: {e}"),
+                    }
+                    let msg = match &r {
+                        Ok(b) => json!({"ok": true, "text": format!("Loaded {} {}, {} items", b.class, b.ascendancy, b.items.len())}),
+                        Err(e) => json!({"ok": false, "text": e}),
+                    };
+                    sv.send(json!({"cmd": "build-done", "msg": msg}));
+                });
+            }
+            "build-done" => {
+                shell.eval(&format!("window.el && el.buildState({}, {})", build::overview(), v["msg"]));
+                self.refit(shell);
+            }
+            "build-clear" => {
+                build::clear();
+                shell.eval(&format!("window.el && el.buildState({})", build::overview()));
+                self.refit(shell);
+            }
+            "wear" => {
+                let it = lock(&sv.last_parsed).clone();
+                if let (Some(slot), Some(it)) = (v["slot"].as_str(), it) {
+                    build::wear(slot, it);
+                    shell.eval(&format!("window.el && el.buildState({})", build::overview()));
+                    self.refit(shell);
+                }
+            }
+            "unwear" => {
+                if let Some(slot) = v["slot"].as_str() {
+                    build::unwear(slot);
+                    shell.eval(&format!("window.el && el.buildState({})", build::overview()));
+                }
+            }
             "quit" => shell.quit(),
             _ => {}
         }
@@ -417,6 +484,8 @@ impl Core {
 /// poe.ninja), then add the live offers. Stops quietly when a newer check has started.
 fn price_item(item: parser::Item, sv: &Services, t0: Instant) {
     let id = CHECK_ID.fetch_add(1, SeqCst) + 1;
+    *lock(&sv.last_parsed) = Some(item.clone());
+    let fit = build::fit(&item).unwrap_or(Value::Null);
     sv.trade.begin(id);
     let newest = || CHECK_ID.load(SeqCst) == id;
     let read_ms = t0.elapsed().as_millis();
@@ -428,7 +497,9 @@ fn price_item(item: parser::Item, sv: &Services, t0: Instant) {
         let mut cache = lock(&sv.cache);
         cache.retain(|(_, at, _)| at.elapsed() < Duration::from_secs(300));
         if let Some((_, _, v)) = cache.iter().find(|(k, _, _)| *k == key) {
-            let _ = sv.tx.send(Ui::Render(v.clone()));
+            let mut v = v.clone();
+            v["build"] = fit.clone();
+            let _ = sv.tx.send(Ui::Render(v));
             eprintln!("[check] item read {read_ms} ms, shown from the last check of this item (no new search)");
             return;
         }
@@ -443,6 +514,7 @@ fn price_item(item: parser::Item, sv: &Services, t0: Instant) {
         if wants_live {
             v["pending"] = json!(true);
         }
+        v["build"] = fit.clone();
         if newest() {
             let _ = sv.tx.send(Ui::Render(v));
         }
@@ -466,6 +538,7 @@ fn price_item(item: parser::Item, sv: &Services, t0: Instant) {
             }
         }
         v["update"] = json!(true);
+        v["build"] = fit;
         let _ = sv.tx.send(Ui::Render(v));
     }
     eprintln!(

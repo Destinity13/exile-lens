@@ -54,7 +54,7 @@ jobs:
           $log = Join-Path $env:APPDATA "exile-lens\run.log"
           Remove-Item $log -ErrorAction SilentlyContinue
           $env:EXILE_LENS_DEBUG = "1"
-          $env:EXILE_LENS_SMOKE_ITEM = (Resolve-Path "tests\items\rare.txt").Path
+          $env:EXILE_LENS_SMOKE_ITEM = (Resolve-Path "tests\items\uniq.txt").Path
           $p = Start-Process -FilePath "target\release\exile-lens.exe" -PassThru
           Start-Sleep -Seconds 20
           try {
@@ -70,6 +70,7 @@ jobs:
           Write-Host "---- run.log ----"; Get-Content $log
           if (-not (Select-String -Path $log -Pattern "page loaded" -Quiet)) { Write-Host "the page never loaded"; exit 1 }
           if (Select-String -Path $log -Pattern "panicked" -Quiet) { Write-Host "crash in the log"; exit 1 }
+          if (-not (Select-String -Path $log -Pattern "\] league .*: [1-9][0-9]* prices" -Quiet)) { Write-Host "poe.ninja prices did not load"; exit 1 }
       - name: Name the file
         shell: pwsh
         run: Copy-Item target\release\exile-lens.exe exile-lens-windows-x64.exe
