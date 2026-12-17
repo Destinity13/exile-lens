@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <b>Hover an item. Press Alt+E. Know what it is worth.</b><br>
-  Real market prices, tier and roll ratings for every modifier, and what each modifier adds to the price.<br>
+  <b>Hover an item. Press Alt+E. Know what it is worth, and whether it fits your build.</b><br>
+  Prices from truly comparable offers, what the market says about every modifier, and build aware checks.<br>
   Native on Linux (KDE Plasma, Wayland) and Windows. One key, nothing else.
 </p>
 
@@ -22,6 +22,12 @@
   &nbsp;·&nbsp; <a href="#is-this-allowed">Is this allowed?</a>
   &nbsp;·&nbsp; <a href="#features">Features</a>
 </p>
+
+> [!TIP]
+> **New in 0.4.0:** much more accurate prices from comparable offers, market insight under every
+> modifier, and build aware checks: import your Path of Building code and every Alt+E tells you
+> what fits your build and what beats your gear. Exile Lens 0.3.0 updates itself.
+> [All changes](CHANGELOG.md)
 
 > [!NOTE]
 > **Beta.** The Linux version is played with daily. The Windows version is new: it starts, draws
@@ -153,9 +159,12 @@ Needs `webkit2gtk-4.1` and `gtk3`, and write access to `/dev/uinput` for your us
 | | |
 | --- | --- |
 | Check an item | **Alt+E** while hovering it |
+| Load your build | Copy a Path of Building code or pobb.in link, then **Build** tab, **Import build from clipboard** |
+| Compare with your gear | Check an item you wear, click **I wear this** |
 | Close the panel | **Alt+E** over nothing, or **✕** |
 | Move the panel | Hold **✥** and drag |
 | Size, sound, live search, updates | **⚙** |
+| Quit | Right-click the brass diamond in the tray, **Quit Exile Lens** |
 
 <p align="center"><img src="assets/shot-settings.png" alt="Settings" width="420"></p>
 
