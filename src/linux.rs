@@ -80,6 +80,23 @@ pub fn get_clipboard() -> Option<String> {
     clipboard::read()
 }
 
+/// Last way to read the clipboard: ask the desktop itself (KDE Klipper, or wl-paste).
+pub fn clipboard_fallback() -> Option<String> {
+    let tries: [(&str, &[&str]); 3] = [
+        ("qdbus6", &["org.kde.klipper", "/klipper", "getClipboardContents"]),
+        ("qdbus", &["org.kde.klipper", "/klipper", "getClipboardContents"]),
+        ("wl-paste", &["--no-newline", "--type", "text"]),
+    ];
+    for (cmd, args) in tries {
+        if let Ok(o) = std::process::Command::new(cmd).args(args).output() {
+            if o.status.success() && !o.stdout.is_empty() {
+                return String::from_utf8(o.stdout).ok();
+            }
+        }
+    }
+    None
+}
+
 pub fn set_clipboard(t: &str) {
     if let Ok(mut cb) = arboard::Clipboard::new() {
         let _ = cb.set_text(t.to_string());

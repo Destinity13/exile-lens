@@ -61,20 +61,36 @@ fn store() -> std::sync::MutexGuard<'static, Store> {
 
 // ---------------------------------------------------------------- import
 
-/// A PoB code is base64 (URL alphabet) of zlib-compressed XML.
+/// A PoB code is base64 (URL alphabet) of zlib-compressed XML. Text around the code (a label,
+/// quotes, line breaks, invisible characters a website adds) is ignored.
 pub fn decode_code(code: &str) -> Result<String, String> {
-    let clean: String = code.chars().filter(|c| !c.is_whitespace()).map(|c| match c { '-' => '+', '_' => '/', c => c }).collect();
-    let clean = clean.trim_end_matches('=');
-    let bytes = base64::engine::general_purpose::STANDARD_NO_PAD.decode(clean).map_err(|_| "This is not a Path of Building code".to_string())?;
+    static RUN: Lazy<Regex> = Lazy::new(|| Regex::new(r"[A-Za-z0-9+/_-]{100,}").unwrap());
+    let mut candidates: Vec<String> = vec![code.chars().filter(|c| c.is_ascii_alphanumeric() || "+/-_".contains(*c)).collect()];
+    candidates.extend(RUN.find_iter(code).map(|m| m.as_str().to_string()));
+    candidates.sort_by_key(|c| std::cmp::Reverse(c.len()));
+    candidates.dedup();
+    for c in candidates {
+        if let Some(xml) = decode_one(&c) {
+            if xml.len() > 20_000_000 {
+                return Err("Build is too large".into());
+            }
+            return Ok(xml);
+        }
+    }
+    Err("This is not a Path of Building code".into())
+}
+
+fn decode_one(code: &str) -> Option<String> {
+    use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+    let lenient = GeneralPurpose::new(&base64::alphabet::STANDARD, GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent).with_decode_allow_trailing_bits(true));
+    let clean: String = code.chars().map(|c| match c { '-' => '+', '_' => '/', c => c }).collect();
+    let bytes = lenient.decode(clean.trim_end_matches('=')).ok()?;
     let mut xml = String::new();
     if flate2::read::ZlibDecoder::new(&bytes[..]).read_to_string(&mut xml).is_err() {
         xml.clear();
-        flate2::read::DeflateDecoder::new(&bytes[..]).read_to_string(&mut xml).map_err(|_| "This is not a Path of Building code".to_string())?;
+        flate2::read::DeflateDecoder::new(&bytes[..]).read_to_string(&mut xml).ok()?;
     }
-    if xml.len() > 20_000_000 {
-        return Err("Build is too large".into());
-    }
-    Ok(xml)
+    xml.contains("<PathOfBuilding").then_some(xml)
 }
 
 static RANGE_TAG: Lazy<Regex> = Lazy::new(|| Regex::new(r"\{range:([0-9.]+)\}").unwrap());
@@ -443,6 +459,14 @@ Implicits: 0
     }
 
     #[test]
+    fn code_inside_other_text() {
+        let code = std::fs::read_to_string(format!("{}/tests/pob/moba.txt", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        for wrapped in [format!("PoB code: \"{code}\""), format!("{}\r\n{}\u{200b}", &code[..5000], &code[5000..]), format!("{code}==")] {
+            assert!(decode_code(&wrapped).is_ok());
+        }
+    }
+
+    #[test]
     fn garbage_is_refused() {
         assert!(decode_code("hello world").is_err());
         assert!(decode_code("").is_err());
@@ -452,7 +476,7 @@ Implicits: 0
 
     #[test]
     fn real_codes() {
-        for f in ["a", "b", "c", "d"] {
+        for f in ["a", "b", "c", "d", "moba"] {
             let code = std::fs::read_to_string(format!("{}/tests/pob/{f}.txt", env!("CARGO_MANIFEST_DIR"))).unwrap();
             let b = parse_xml(&decode_code(&code).unwrap()).unwrap();
             eprintln!("{f}: {} {} lvl {} skill {:?}, {} items", b.class, b.ascendancy, b.level, b.main_skill, b.items.len());

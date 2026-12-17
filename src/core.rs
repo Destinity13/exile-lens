@@ -440,11 +440,34 @@ impl Core {
                 shell.read_clip(rtx);
                 let sv = sv.clone();
                 std::thread::spawn(move || {
-                    let text = rrx.recv_timeout(Duration::from_secs(2)).ok().flatten().filter(|t| !t.trim().is_empty()).or_else(platform::get_clipboard);
-                    let r = match text {
-                        Some(t) if !t.trim().is_empty() => build::import(&t),
-                        _ => Err("The clipboard is empty. Copy the Path of Building code first.".into()),
-                    };
+                    // every way to read the clipboard is tried in turn: desktops hand text from
+                    // browsers over differently, and one of them may come back cut or empty
+                    let mut tried: Vec<String> = Vec::new();
+                    let mut r: Result<build::Build, String> = Err("The clipboard is empty. Copy the Path of Building code first.".into());
+                    let gtk = rrx.recv_timeout(Duration::from_secs(2)).ok().flatten();
+                    let sources: Vec<(&str, Box<dyn Fn() -> Option<String>>)> = vec![
+                        ("window", Box::new(move || gtk.clone())),
+                        ("system", Box::new(platform::get_clipboard)),
+                        ("desktop", Box::new(platform::clipboard_fallback)),
+                    ];
+                    for (name, get) in sources {
+                        let Some(t) = get().filter(|t| !t.trim().is_empty()) else {
+                            eprintln!("[build] {name} clipboard: empty");
+                            continue;
+                        };
+                        if tried.contains(&t) {
+                            continue;
+                        }
+                        let head: String = t.trim().chars().take(6).collect();
+                        let res = build::import(&t);
+                        eprintln!("[build] {name} clipboard: {} chars, starts {head:?}: {}", t.len(), if res.is_ok() { "ok".to_string() } else { res.as_ref().err().cloned().unwrap_or_default() });
+                        tried.push(t);
+                        let ok = res.is_ok();
+                        r = res;
+                        if ok {
+                            break;
+                        }
+                    }
                     match &r {
                         Ok(b) => eprintln!("[build] loaded {} {} with {} items", b.class, b.ascendancy, b.items.len()),
                         Err(e) => eprintln!("[build] import failed: {e}"),

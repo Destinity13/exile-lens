@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 (beta), 17 Dec 2026
+
+- Build import works with codes copied from Mobalytics and other sites on Linux (Wayland): when the browser and the game hand the clipboard over differently, Exile Lens now tries every way to read it instead of taking an old item text
+- Build codes are found even with text, quotes, line breaks or invisible characters around them
+
 ## 0.4.0 (beta), 17 Dec 2026
 
 - **Much more accurate prices.** Comparable search instead of identical: key modifiers required, most side modifiers, values in a window around yours. Every offer is scored by how close it is; far-off offers no longer count. Example: a +3 cold staff went from "36 ex" to the real 1 to 5 ex.

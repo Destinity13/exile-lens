@@ -79,6 +79,10 @@ pub fn get_clipboard() -> Option<String> {
     arboard::Clipboard::new().ok()?.get_text().ok()
 }
 
+pub fn clipboard_fallback() -> Option<String> {
+    None
+}
+
 pub fn set_clipboard(t: &str) {
     if let Ok(mut cb) = arboard::Clipboard::new() {
         let _ = cb.set_text(t.to_string());
