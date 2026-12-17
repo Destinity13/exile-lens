@@ -8,6 +8,7 @@
   <a href="https://github.com/Destinity13/exile-lens/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Destinity13/exile-lens/build.yml?branch=main&style=for-the-badge&labelColor=1b1712&label=build" alt="Build"></a>
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-6fd0b0?style=for-the-badge&labelColor=1b1712" alt="Linux and Windows">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Destinity13/exile-lens?style=for-the-badge&color=62584a&labelColor=1b1712" alt="MIT license"></a>
+  <a href="https://ko-fi.com/destinity13"><img src="https://img.shields.io/badge/Ko--fi-support%20the%20project-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white&labelColor=1b1712" alt="Support on Ko-fi"></a>
 </p>
 
 <p align="center">
@@ -21,6 +22,7 @@
   &nbsp;·&nbsp; <a href="#install">Install</a>
   &nbsp;·&nbsp; <a href="#is-this-allowed">Is this allowed?</a>
   &nbsp;·&nbsp; <a href="#features">Features</a>
+  &nbsp;·&nbsp; <a href="https://ko-fi.com/destinity13">☕ Ko-fi</a>
 </p>
 
 > [!TIP]
@@ -189,6 +191,14 @@ MSVC toolchain and the WebView2 runtime, which Windows 10 and 11 already have.
 - Your feedback decides the rest: open an [issue](../../issues) with an idea.
 
 See the [changelog](CHANGELOG.md) for what changed in each version.
+
+## Support
+
+Exile Lens is free and stays free, with no ads and no account. If it saves you some Divines and you
+want to give something back, you can buy me a coffee on Ko-fi. Completely optional, and a star on
+the repo or an issue with feedback helps just as much.
+
+<p align="center"><a href="https://ko-fi.com/destinity13"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=6" alt="Buy me a coffee on Ko-fi" height="44"></a></p>
 
 ## License
 
