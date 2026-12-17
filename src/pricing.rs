@@ -20,6 +20,14 @@ pub struct Listing {
     pub age_hours: f64,
     pub kept: bool,
     pub reason: String,
+    /// how close this offer is to the checked item, 0..1
+    pub sim: f64,
+    /// "4 of 4" modifiers in range
+    pub fit: String,
+    #[serde(skip)]
+    pub mods: std::collections::HashMap<String, f64>,
+    #[serde(skip)]
+    pub texts: std::collections::HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -35,6 +43,10 @@ pub struct ModInfo {
     pub tier_count: Option<u32>,
     pub best_at_ilvl: Option<u32>,
     pub range: Option<String>,
+    /// what the comparable offers say about this modifier (filled by the live search)
+    pub insight: Option<String>,
+    /// effect on the price: "up" (worth more), "flat" (hardly matters), "" unknown
+    pub effect: String,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -42,6 +54,14 @@ pub struct Summary {
     pub open_prefix: i32,
     pub open_suffix: i32,
     pub possible: Vec<crate::tiers::Possible>,
+}
+
+/// A modifier that most pricier comparable offers have and the checked item lacks
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct Missing {
+    pub text: String,
+    pub count: usize,
+    pub of: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -72,6 +92,19 @@ pub struct PriceResult {
     pub score: Option<f64>,
     /// own long-term history: (unix time, divine)
     pub history: Vec<(u64, f64)>,
+    /// common on pricier comparable offers, missing on this item
+    pub missing: Vec<Missing>,
+    /// how the comparable offers were searched, in words
+    pub basis: String,
+    /// totals compared as one stat (all elemental resistances, all attributes)
+    pub totals: Vec<Total>,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct Total {
+    pub text: String,
+    pub insight: String,
+    pub effect: String,
 }
 
 pub fn base_type(item: &Item) -> String {
@@ -98,15 +131,218 @@ fn is_stackable(item: &Item) -> bool {
         || c.contains("catalyst")
 }
 
-/// Importance used for relaxing: higher = keep longer. Good tier + high roll = important.
-fn importance(m: &MatchedMod) -> f64 {
-    let tier = m.line.tier.unwrap_or(3) as f64;
-    let roll = m.line.roll_pct.unwrap_or(50.0);
+/// What a kind of modifier usually means for the price (the stats buyers search for most).
+fn demand(text: &str) -> f64 {
+    let t = text.to_lowercase();
+    if t.contains("to level of all") { 4.0 }
+    else if t.contains("movement speed") { 3.0 }
+    else if t.contains("to spirit") || t.contains("maximum spirit") { 2.5 }
+    else if t.contains("increased physical damage") || (t.starts_with("adds") && t.contains("physical")) { 2.2 }
+    else if t.contains("more spell damage") || t.contains("increased spell damage") { 2.0 }
+    else if t.starts_with("adds") { 1.6 }
+    else if t.contains("attack speed") || t.contains("cast speed") { 1.6 }
+    else if t.contains("critical") { 1.3 }
+    else if t.contains("maximum life") || t.contains("maximum energy shield") || t.contains("increased energy shield") { 1.5 }
+    else if t.contains("all elemental resistances") { 1.2 }
+    else if t.contains("resistance") { 0.8 }
+    else if t.contains("maximum mana") { 0.6 }
+    else { 0.3 }
+}
+
+/// Importance of a modifier for the price: tier quality on its own base, roll, and demand.
+fn importance(m: &MatchedMod, item: &Item) -> f64 {
+    let base = base_type(item);
+    let count = if m.line.mod_name.is_empty() { None } else { crate::tiers::tier_info(&base, &m.line.mod_name, &m.line.affix, item.item_level).map(|t| t.tier_count) };
+    let tq = match (m.line.tier, count) {
+        (Some(t), Some(c)) if c > 1 => 1.0 - (t as f64 - 1.0) / (c as f64 - 1.0),
+        (Some(t), _) => (1.0 - (t as f64 - 1.0) / 7.0).max(0.0),
+        _ => 0.5,
+    };
     let kind_bonus = match m.line.kind {
-        ModKind::Fractured | ModKind::Desecrated => 3.0,
+        ModKind::Fractured | ModKind::Desecrated => 1.0,
         _ => 0.0,
     };
-    10.0 - tier + roll / 50.0 + kind_bonus
+    tq * 2.0 + m.line.roll_pct.unwrap_or(50.0) / 100.0 + demand(&m.line.text) + kind_bonus
+}
+
+/// The values that count as "the same" as ours on another item: small numbers (skill levels,
+/// charm slots) exactly, larger ones from 10 % below to 25 % above.
+fn window(v: f64) -> (f64, f64) {
+    let a = v.abs();
+    let (lo, hi) = if a <= 5.0 { (a, a) } else { ((a * 0.85).floor(), (a * 1.25).ceil()) };
+    if v < 0.0 { (-hi, -lo) } else { (lo, hi) }
+}
+
+/// Comparison key of a modifier line: its template in lower case, and its value ("Adds 10 to 20"
+/// counts as 15).
+fn mod_key(text: &str) -> Option<(String, f64)> {
+    let t = crate::tiers::clean(text);
+    let m = crate::parser::parse_mod_line(&t, ModKind::Explicit, "", "", None, &[])?;
+    let v = if m.values.len() == 2 && m.template.to_lowercase().starts_with("adds") { (m.values[0] + m.values[1]) / 2.0 } else { m.values.first().copied().unwrap_or(0.0) };
+    Some((stats::normalize(&m.template), v))
+}
+
+/// "explicit.stat_123" / "stat.fractured.stat_123" -> "stat_123" (same stat whatever its kind)
+fn stat_key(id: &str) -> String {
+    id.rsplit('.').next().unwrap_or(id).to_string()
+}
+
+/// Modifiers of a fetched offer by stat (value parsed from the text), and their text.
+fn offer_mods(v: &Value) -> (std::collections::HashMap<String, f64>, std::collections::HashMap<String, String>) {
+    let mut vals = std::collections::HashMap::new();
+    let mut texts = std::collections::HashMap::new();
+    let (mut res, mut attr) = (0.0, 0.0);
+    for f in ["explicitMods", "fracturedMods", "desecratedMods", "craftedMods", "implicitMods", "runeMods", "enchantMods"] {
+        for e in v["item"][f].as_array().into_iter().flatten() {
+            // the trade site sends either plain lines or objects with "description" and "hash"
+            let (text, hash) = match e {
+                Value::String(s) => (s.clone(), None),
+                _ => (e["description"].as_str().unwrap_or("").to_string(), e["hash"].as_str().map(String::from)),
+            };
+            res += ele_res(&text).unwrap_or(0.0);
+            attr += attributes(&text).unwrap_or(0.0);
+            if matches!(f, "implicitMods" | "runeMods" | "enchantMods") {
+                continue;
+            }
+            let Some((tk, val)) = mod_key(&text) else { continue };
+            let k = hash.map(|h| stat_key(&h)).unwrap_or(tk);
+            *vals.entry(k.clone()).or_insert(0.0) += val;
+            texts.entry(k).or_insert_with(|| crate::tiers::clean(&text));
+        }
+    }
+    if res > 0.0 {
+        vals.insert("pseudo_total_elemental_resistance".into(), res);
+    }
+    if attr > 0.0 {
+        vals.insert("pseudo_total_attributes".into(), attr);
+    }
+    (vals, texts)
+}
+
+/// A stat of the checked item that the comparison looks at: one modifier, or a total such as
+/// all elemental resistances together (the way buyers search for them).
+struct Want {
+    /// trade stat id
+    id: String,
+    key: String,
+    /// value as the trade site counts it
+    sv: f64,
+    /// value as written on the item (for comparing with offers)
+    v: f64,
+    imp: f64,
+    text: String,
+    pseudo: bool,
+}
+
+/// Elemental resistance a line adds in total ("to all Elemental Resistances" counts three times).
+pub fn ele_res(text: &str) -> Option<f64> {
+    let text = &crate::tiers::clean(text);
+    let t = text.to_lowercase();
+    if !t.contains("resistance") || t.contains("chaos") || t.contains("maximum") || t.contains("penetrat") || t.contains("reduced") || t.contains("enemies") {
+        return None;
+    }
+    let (_, v) = mod_key(text)?;
+    let n = if t.contains("all elemental") { 3.0 } else { ["fire", "cold", "lightning"].iter().filter(|e| t.contains(*e)).count() as f64 };
+    if n == 0.0 { None } else { Some(v * n) }
+}
+
+/// Attributes a line adds in total ("to all Attributes" counts three times).
+pub fn attributes(text: &str) -> Option<f64> {
+    let text = &crate::tiers::clean(text);
+    let t = text.to_lowercase();
+    if t.contains("requirement") || t.contains("per ") || t.contains("%") {
+        return None;
+    }
+    let (_, v) = mod_key(text)?;
+    let n = if t.contains("all attributes") { 3.0 } else { ["strength", "dexterity", "intelligence"].iter().filter(|e| t.contains(*e)).count() as f64 };
+    if n == 0.0 || !t.trim_start().starts_with('+') { None } else { Some(v * n) }
+}
+
+/// The stats to compare: resistances and attributes as totals over all lines (implicits too),
+/// every other modifier on its own.
+fn make_wants(item: &Item, cands: &[&MatchedMod]) -> Vec<Want> {
+    let mut out = Vec::new();
+    let res: f64 = item.mods.iter().filter_map(|m| ele_res(&m.text)).sum();
+    let attr: f64 = item.mods.iter().filter_map(|m| attributes(&m.text)).sum();
+    for m in cands.iter().take(8) {
+        if ele_res(&m.line.text).is_some() || attributes(&m.line.text).is_some() {
+            continue;
+        }
+        let (Some(id), Some(sv), Some((_, v))) = (m.stat_id.clone(), m.value, mod_key(&m.line.text)) else { continue };
+        out.push(Want { key: stat_key(&id), id, sv, v, imp: importance(m, item), text: m.line.text.clone(), pseudo: false });
+    }
+    if res >= 20.0 {
+        out.push(Want { id: "pseudo.pseudo_total_elemental_resistance".into(), key: "pseudo_total_elemental_resistance".into(), sv: res, v: res, imp: 1.0 + (res / 40.0).min(2.5), text: format!("+{}% total Elemental Resistance", fmt_num(res)), pseudo: true });
+    }
+    if attr >= 15.0 {
+        out.push(Want { id: "pseudo.pseudo_total_attributes".into(), key: "pseudo_total_attributes".into(), sv: attr, v: attr, imp: 0.6 + (attr / 60.0).min(1.0), text: format!("+{} total to Attributes", fmt_num(attr)), pseudo: true });
+    }
+    out.sort_by(|a, b| b.imp.partial_cmp(&a.imp).unwrap_or(std::cmp::Ordering::Equal));
+    out.truncate(6);
+    out
+}
+
+fn want_filter(w: &Want, bounded: bool) -> Option<Value> {
+    let id = &w.id;
+    let (lo, hi) = window(w.sv);
+    Some(if bounded { json!({"id": id, "value": {"min": lo, "max": hi}}) } else { json!({"id": id, "value": {"min": lo}}) })
+}
+
+/// Search for comparable items: the key modifiers must be there, of the others all but one
+/// (or two when relaxed). Values must sit in the window around ours.
+fn compare_query(item: &Item, req: &[&Want], opt: &[&Want], opt_min: usize, bounded: bool) -> Value {
+    let mut q = build_query(item, &[]);
+    if let Some(tf) = q["query"]["filters"]["type_filters"]["filters"].as_object_mut() {
+        tf.remove("ilvl");
+    }
+    let mut groups = Vec::new();
+    let r: Vec<Value> = req.iter().filter_map(|w| want_filter(w, bounded)).collect();
+    if !r.is_empty() {
+        groups.push(json!({"type": "and", "filters": r}));
+    }
+    let o: Vec<Value> = opt.iter().filter_map(|w| want_filter(w, bounded)).collect();
+    if !o.is_empty() {
+        groups.push(json!({"type": "count", "value": {"min": opt_min.min(o.len())}, "filters": o}));
+    }
+    if groups.is_empty() {
+        groups.push(json!({"type": "and", "filters": []}));
+    }
+    q["query"]["stats"] = json!(groups);
+    q
+}
+
+/// The comparable search without asking the trade site first (the trade site button).
+fn offline_query(item: &Item, cands: &[&MatchedMod]) -> Value {
+    let wants = make_wants(item, cands);
+    let req: Vec<&Want> = wants.iter().enumerate().filter(|(i, w)| *i == 0 || demand(&w.text) >= 3.0).map(|(_, w)| w).collect();
+    let opt: Vec<&Want> = wants.iter().filter(|w| !req.iter().any(|r| std::ptr::eq(*r, *w))).collect();
+    let n = opt.len();
+    compare_query(item, &req, &opt, n.saturating_sub(1).max(if n > 0 { 1 } else { 0 }), true)
+}
+
+/// How close an offer is to our item: each of our modifiers counts with its importance.
+fn similarity(wants: &[Want], mods: &std::collections::HashMap<String, f64>) -> (f64, usize) {
+    if wants.is_empty() {
+        return (1.0, 0);
+    }
+    let (mut got, mut total, mut in_range) = (0.0, 0.0, 0);
+    for w in wants {
+        total += w.imp;
+        if let Some(lv) = mods.get(&w.key) {
+            let (lo, hi) = window(w.v);
+            let (lo, hi) = (lo.min(hi), lo.max(hi));
+            let s = if *lv >= lo && *lv <= hi {
+                in_range += 1;
+                1.0
+            } else if lv.abs() > hi.abs() {
+                0.35 // clearly better than ours: it costs more for a reason
+            } else {
+                0.7
+            };
+            got += w.imp * s;
+        }
+    }
+    (if total > 0.0 { got / total } else { 0.0 }, in_range)
 }
 
 fn stat_filter(m: &MatchedMod) -> Option<Value> {
@@ -209,8 +445,9 @@ pub fn estimate(listings: &mut [Listing]) -> Option<Estimate> {
     }
     let idx: Vec<usize> = (0..listings.len()).filter(|&i| listings[i].kept).collect();
     let mut start = 0;
-    while start + 2 < idx.len() && start < 5 {
-        if listings[idx[start]].exalted < 0.5 * listings[idx[start + 2]].exalted {
+    // only a clearly fake price counts as bait: far below the next offers, with enough offers to tell
+    while idx.len() >= 8 && start + 2 < idx.len() && start < 3 {
+        if listings[idx[start]].exalted < 0.25 * listings[idx[start + 2]].exalted {
             listings[idx[start]].kept = false;
             listings[idx[start]].reason = "bait price".into();
             start += 1;
@@ -228,14 +465,20 @@ pub fn estimate(listings: &mut [Listing]) -> Option<Estimate> {
             }
         }
     }
-    let v: Vec<(f64, f64)> = listings.iter().filter(|l| l.kept).map(|l| (l.exalted, (-l.age_hours / 240.0).exp().max(0.15))).collect();
+    // offers far from our item do not count
+    for l in listings.iter_mut().filter(|l| l.kept && l.sim < 0.6) {
+        l.kept = false;
+        l.reason = "not comparable".into();
+    }
+    let v: Vec<(f64, f64)> = listings.iter().filter(|l| l.kept).map(|l| (l.exalted, (-l.age_hours / 240.0).exp().max(0.15) * l.sim * l.sim)).collect();
     if v.is_empty() {
         return None;
     }
-    let (fast, fair, high) = (weighted_quantile(&v, 0.15), weighted_quantile(&v, 0.35), weighted_quantile(&v, 0.65));
-    let spread = if fast > 0.0 { high / fast } else { 99.0 };
+    // asking prices: what sells is the cheap end of the comparable offers
+    let (fast, fair, high) = (weighted_quantile(&v, 0.10), weighted_quantile(&v, 0.30), weighted_quantile(&v, 0.60));
+    let spread = if fast > 0.0 { fair / fast } else { 99.0 };
     let n = v.len();
-    let confidence = if n >= 10 && spread <= 2.0 { "high" } else if n >= 5 && spread <= 3.5 { "medium" } else { "low" };
+    let confidence = if n >= 10 && spread <= 2.0 { "high" } else if n >= 5 && spread <= 4.0 { "medium" } else { "low" };
     Some(Estimate { fast, fair, high, n, confidence: confidence.into() })
 }
 
@@ -252,13 +495,22 @@ fn listing_from(v: &Value, ninja: &Ninja) -> Option<Listing> {
         age_hours: age_hours(v["listing"]["indexed"].as_str().unwrap_or("")),
         kept: true,
         reason: String::new(),
+        sim: 1.0,
+        fit: String::new(),
+        mods: offer_mods(v).0,
+        texts: offer_mods(v).1,
     })
 }
 
-/// Live market search with relaxing: drops the least important modifier until enough
-/// comparable listings exist, then fetches the 30 cheapest and estimates.
+fn median(v: &mut Vec<f64>) -> f64 {
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    if v.is_empty() { 0.0 } else if v.len() % 2 == 1 { v[v.len() / 2] } else { (v[v.len() / 2 - 1] + v[v.len() / 2]) / 2.0 }
+}
+
+/// Live market search for comparable items (at most two searches), then an estimate from the
+/// offers that are really close to ours, and per modifier what the offers say about it.
 fn live_search(item: &Item, cands: &[&MatchedMod], trade: &trade::Trade, ninja: &Ninja, league: &str, res: &mut PriceResult) -> Vec<String> {
-    let mut dropped = Vec::new();
+    let dropped = Vec::new();
     // never send a search the trade site would reject: the base type (and unique name) must be known
     let q0 = build_query(item, &[]);
     let type_ok = q0["query"]["type"].as_str().map_or(false, |t| trade::KNOWN.0.contains(t));
@@ -267,25 +519,25 @@ fn live_search(item: &Item, cands: &[&MatchedMod], trade: &trade::Trade, ninja: 
         res.note = "This item type is not in the trade list of this version. Use the trade site button.".into();
         return dropped;
     }
-    // The trade site allows about 30 searches in 5 minutes, so one item may cost two at most:
-    // first with its four most important modifiers, and only if that finds too few comparable
-    // offers, once more with the two most important.
-    let mut search: Option<trade::SearchResult> = None;
-    let mut used_n = cands.len().min(4);
-    for round in 0..2 {
-        let used: Vec<&MatchedMod> = cands[..used_n].to_vec();
-        match trade.search(league, &build_query(item, &used)) {
+    let wants = make_wants(item, cands);
+    let req: Vec<&Want> = wants.iter().enumerate().filter(|(i, w)| *i == 0 || demand(&w.text) >= 3.0).map(|(_, w)| w).collect();
+    let opt: Vec<&Want> = wants.iter().filter(|w| !req.iter().any(|r| std::ptr::eq(*r, *w))).collect();
+    let n = opt.len();
+    // both rounds keep the value window: wider items are not comparable, only fewer of the
+    // side modifiers are required the second time
+    let rounds = [(n.saturating_sub(1).max(if n > 0 { 1 } else { 0 }), true), (n.saturating_sub(2).max(if n > 1 { 1 } else { n }), true)];
+    let mut search: Option<(trade::SearchResult, Value, usize, bool)> = None;
+    for (round, (opt_min, bounded)) in rounds.iter().enumerate() {
+        let q = compare_query(item, &req, &opt, *opt_min, *bounded);
+        match trade.search(league, &q) {
             Ok(s) => {
-                let enough = s.total >= 8 || used_n <= 2;
-                // keep the wider search only when it really found more
-                if search.as_ref().map_or(true, |old| s.total > old.total) {
-                    dropped = cands[used_n..].iter().map(|m| m.line.text.clone()).collect();
-                    search = Some(s);
+                let total = s.total;
+                if search.as_ref().map_or(true, |old| total > old.0.total) {
+                    search = Some((s, q, *opt_min, *bounded));
                 }
-                if enough || round == 1 {
+                if total >= 12 || round == 1 || wants.len() <= 1 {
                     break;
                 }
-                used_n = 2;
             }
             Err(e) => {
                 if search.is_none() {
@@ -296,26 +548,131 @@ fn live_search(item: &Item, cands: &[&MatchedMod], trade: &trade::Trade, ninja: 
             }
         }
     }
-    let Some(s) = search else { return dropped };
+    let Some((s, q, opt_min, bounded)) = search else { return dropped };
     res.total = s.total;
-    res.url = Some(trade::Trade::search_url(league, &s.id));
-    match trade.fetch(&s, 30) {
-        Ok(raw) => {
-            let mut l: Vec<Listing> = raw.iter().filter_map(|v| listing_from(v, ninja)).collect();
-            l.sort_by(|a, b| a.exalted.partial_cmp(&b.exalted).unwrap_or(std::cmp::Ordering::Equal));
-            res.estimate = estimate(&mut l);
-            res.icons = crate::icons::for_ids(l.iter().map(|x| x.currency.as_str()));
-            if res.item_icon.is_none() {
-                res.item_icon = raw.iter().find_map(|v| v["item"]["icon"].as_str().map(String::from));
-            }
-            res.listings = l;
+    res.url = Some(trade::site_link(league, &q));
+    let key_names: Vec<String> = req.iter().map(|w| short(&w.text)).collect();
+    res.basis = match (key_names.is_empty(), n) {
+        (true, _) => "Same item on the trade site".into(),
+        (false, 0) => format!("Must have {}", key_names.join(", ")),
+        (false, _) => format!("Must have {}, plus {} of your {} other modifiers, values {}", key_names.join(", "), opt_min, n, if bounded { "close to yours" } else { "at least yours" }),
+    };
+    let raw = match trade.fetch(&s, 40) {
+        Ok(r) => r,
+        Err(e) => {
+            res.note = e;
+            return dropped;
         }
-        Err(e) => res.note = e,
+    };
+    if let Some(path) = std::env::var_os("EXILE_LENS_DUMP") {
+        let _ = std::fs::write(path, serde_json::to_string_pretty(&raw.iter().take(3).collect::<Vec<_>>()).unwrap_or_default());
     }
-    if !dropped.is_empty() && res.note.is_empty() {
-        res.note = format!("Few comparable items, left out: {}", dropped.join(", "));
+    let mut l: Vec<Listing> = raw.iter().filter_map(|v| listing_from(v, ninja)).collect();
+    for x in l.iter_mut() {
+        let (sim, in_range) = similarity(&wants, &x.mods);
+        x.sim = sim;
+        x.fit = if wants.is_empty() { String::new() } else { format!("{in_range} of {} in range", wants.len()) };
     }
+    l.sort_by(|a, b| a.exalted.partial_cmp(&b.exalted).unwrap_or(std::cmp::Ordering::Equal));
+    res.estimate = estimate(&mut l);
+    res.icons = crate::icons::for_ids(l.iter().map(|x| x.currency.as_str()));
+    if res.item_icon.is_none() {
+        res.item_icon = raw.iter().find_map(|v| v["item"]["icon"].as_str().map(String::from));
+    }
+    // what the comparable offers say about each modifier and about what is missing
+    let kept: Vec<&Listing> = l.iter().filter(|x| x.kept).collect();
+    let fair = res.estimate.as_ref().map(|e| e.fair).unwrap_or(0.0);
+    let div = ninja.div_in_ex;
+    let money = |ex: f64| if div > 0.0 && ex >= div { format!("{:.1} div", ex / div) } else { format!("{} ex", fmt_num((ex * 10.0).round() / 10.0)) };
+    let mut insights: std::collections::HashMap<String, (String, String)> = Default::default();
+    for w in &wants {
+        let mut lines = Vec::new();
+        let mut effect = String::new();
+        let vals: Vec<f64> = kept.iter().filter_map(|x| x.mods.get(&w.key).copied()).collect();
+        if vals.len() >= 3 {
+            let (lo, hi) = vals.iter().fold((f64::MAX, f64::MIN), |a, v| (a.0.min(*v), a.1.max(*v)));
+            let not_more = vals.iter().filter(|v| v.abs() <= w.v.abs() + 1e-9).count();
+            let share = (not_more as f64 / vals.len() as f64 * 100.0).round();
+            if (hi - lo).abs() < 1e-9 {
+                lines.push(format!("All {} comparable offers have {}", vals.len(), fmt_num(lo)));
+            } else {
+                let mut sorted = vals.clone();
+                let typical = (median(&mut sorted) * 10.0).round() / 10.0;
+                let verdict = if share >= 75.0 { "better than most" } else if share >= 40.0 { "about average" } else { "lower than most" };
+                lines.push(format!("Comparable offers typically have {}, yours is {verdict} ({}% have the same or less)", fmt_num(typical), share));
+            }
+        } else if !kept.is_empty() {
+            lines.push(format!("Only {} of {} comparable offers have it, too few to judge its price", vals.len(), kept.len()));
+        }
+        let mut with: Vec<f64> = kept.iter().filter(|x| x.mods.contains_key(&w.key)).map(|x| x.exalted).collect();
+        let mut without: Vec<f64> = kept.iter().filter(|x| !x.mods.contains_key(&w.key)).map(|x| x.exalted).collect();
+        if with.len() >= 3 && without.len() >= 3 {
+            let d = median(&mut with) - median(&mut without);
+            if d > (fair * 0.1).max(0.5) {
+                lines.push(format!("Offers with it cost about {} more", money(d)));
+                effect = "up".into();
+            } else {
+                lines.push("Hardly changes the price of comparable offers".into());
+                effect = "flat".into();
+            }
+        } else if with.len() >= 3 && without.is_empty() && !kept.is_empty() && !req.iter().any(|r| r.key == w.key) {
+            lines.push("Every comparable offer has it: buyers expect it on this base".into());
+            effect = "up".into();
+        }
+        if !lines.is_empty() {
+            if w.pseudo {
+                res.totals.push(Total { text: w.text.clone(), insight: lines.join(". "), effect: effect.clone() });
+            } else {
+                insights.insert(w.text.clone(), (lines.join(". "), effect));
+            }
+        }
+    }
+    INSIGHTS.with(|c| *c.borrow_mut() = insights);
+    // common on the pricier half of the comparable offers, missing on ours
+    let ours: std::collections::HashSet<String> = stats::match_item(item).iter().filter_map(|m| m.stat_id.as_ref().map(|s| stat_key(s))).collect();
+    let pricier: Vec<&&Listing> = kept.iter().filter(|x| x.exalted >= fair).collect();
+    if pricier.len() >= 3 {
+        let mut count: std::collections::HashMap<&String, usize> = Default::default();
+        for x in &pricier {
+            for k in x.mods.keys() {
+                if !ours.contains(k) {
+                    *count.entry(k).or_insert(0) += 1;
+                }
+            }
+        }
+        let mut m: Vec<(&String, usize)> = count
+            .into_iter()
+            .filter(|(_, c)| *c * 100 >= pricier.len() * 40 && *c >= 2)
+            .filter(|(k, _)| !k.starts_with("pseudo"))
+            // resistances and attributes are judged as totals, not line by line
+            .filter(|(k, _)| pricier.iter().find_map(|x| x.texts.get(*k)).map_or(true, |t| ele_res(t).is_none() && attributes(t).is_none()))
+            .collect();
+        m.sort_by(|a, b| b.1.cmp(&a.1));
+        let text_of = |k: &String| pricier.iter().find_map(|x| x.texts.get(k).cloned()).unwrap_or_else(|| tidy_key(k));
+        res.missing = m.into_iter().take(3).map(|(k, c)| Missing { text: text_of(k), count: c, of: pricier.len() }).collect();
+    }
+    res.listings = l;
     dropped
+}
+
+thread_local! {
+    static INSIGHTS: std::cell::RefCell<std::collections::HashMap<String, (String, String)>> = Default::default();
+}
+
+/// "+3 to level of all cold spell skills" -> "+3 Cold Spell Skills" style short name for the basis line
+fn short(text: &str) -> String {
+    let t = crate::tiers::clean(text);
+    if t.len() > 34 { format!("{}…", &t[..t.char_indices().nth(32).map(|c| c.0).unwrap_or(t.len())]) } else { t }
+}
+
+/// A comparison key back to readable text: "# to maximum mana" -> "# to maximum Mana" (first letter up).
+fn tidy_key(k: &str) -> String {
+    let s = k.replace('#', "X");
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+        None => String::new(),
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -359,7 +716,7 @@ pub fn weigh_mods(item: &Item, base_fair: f64, trade: &trade::Trade, ninja: &Nin
         }
         return;
     }
-    cands.sort_by(|a, b| importance(b).partial_cmp(&importance(a)).unwrap_or(std::cmp::Ordering::Equal));
+    cands.sort_by(|a, b| importance(b, item).partial_cmp(&importance(a, item)).unwrap_or(std::cmp::Ordering::Equal));
     // same set as the price search, so "without this modifier" compares like with like
     cands.truncate(4);
     for i in 0..cands.len() {
@@ -425,6 +782,9 @@ pub fn price_check(item: Item, ninja: &mut Ninja, league: &str, trade: Option<&t
         item_icon: crate::icons::by_name(&item.base_type).map(|i| i.url),
         score: None,
         history: vec![],
+        missing: vec![],
+        basis: String::new(),
+        totals: vec![],
     };
 
     // Stackables: exchange price
@@ -463,10 +823,11 @@ pub fn price_check(item: Item, ninja: &mut Ninja, league: &str, trade: Option<&t
     if item.rarity == "Unique" {
         candidates.clear();
     }
-    candidates.sort_by(|a, b| importance(b).partial_cmp(&importance(a)).unwrap_or(std::cmp::Ordering::Equal));
+    candidates.sort_by(|a, b| importance(b, &item).partial_cmp(&importance(a, &item)).unwrap_or(std::cmp::Ordering::Equal));
     // link to the same search on the official trade site (opened in the browser by the user)
-    res.url = Some(crate::trade::site_link(league, &build_query(&item, &candidates)));
+    res.url = Some(crate::trade::site_link(league, &offline_query(&item, &candidates)));
     let mut dropped: Vec<String> = Vec::new();
+    INSIGHTS.with(|c| c.borrow_mut().clear());
     if let Some(t) = trade {
         if item.rarity != "Normal" {
             dropped = live_search(&item, &candidates, t, ninja, league, &mut res);
@@ -491,6 +852,8 @@ pub fn price_check(item: Item, ninja: &mut Ninja, league: &str, trade: Option<&t
                 tier_count: ti.as_ref().map(|t| t.tier_count),
                 best_at_ilvl: ti.and_then(|t| t.best_at_ilvl),
                 range,
+                insight: INSIGHTS.with(|c| c.borrow().get(&m.line.text).map(|x| x.0.clone())),
+                effect: INSIGHTS.with(|c| c.borrow().get(&m.line.text).map(|x| x.1.clone()).unwrap_or_default()),
             }
         })
         .collect();
@@ -513,16 +876,71 @@ mod tests {
     use super::*;
 
     fn l(p: f64, acc: &str, age: f64) -> Listing {
-        Listing { exalted: p, amount: p, currency: "exalted".into(), account: acc.into(), age_hours: age, kept: true, reason: String::new() }
+        Listing { exalted: p, amount: p, currency: "exalted".into(), account: acc.into(), age_hours: age, kept: true, reason: String::new(), sim: 1.0, fit: String::new(), mods: Default::default(), texts: Default::default() }
+    }
+
+    /// The Gale Goad case: the search must require the skill levels, allow a missing side
+    /// modifier, and keep values in a window around ours.
+    #[test]
+    fn comparable_search_for_a_staff() {
+        let t = include_str!("../tests/items/staff.txt");
+        let it = crate::parser::parse(t).unwrap();
+        let matched = stats::match_item(&it);
+        let c: Vec<&MatchedMod> = matched.iter().filter(|m| m.stat_id.is_some() && m.value.is_some() && m.line.kind != ModKind::Implicit).collect();
+        let q = offline_query(&it, &c);
+        let s = q["query"]["stats"].to_string();
+        eprintln!("{}", serde_json::to_string_pretty(&q["query"]["stats"]).unwrap());
+        let and = &q["query"]["stats"][0];
+        assert_eq!(and["type"], "and");
+        assert_eq!(and["filters"].as_array().unwrap().len(), 1, "only the skill levels are required: {s}");
+        assert_eq!(and["filters"][0]["value"]["min"], 3.0);
+        assert_eq!(and["filters"][0]["value"]["max"], 3.0);
+        let cnt = &q["query"]["stats"][1];
+        assert_eq!(cnt["type"], "count");
+        assert_eq!(cnt["value"]["min"], 2);
+        // +176 mana: offers from 149 to 220 count as the same
+        assert!(s.contains("149") && s.contains("220"), "{s}");
+        // similarity: a staff with +154 mana, +3 cold, 67% crit and no curse mod is close
+        let wants = make_wants(&it, &c);
+        let fetched = json!({"item": {"explicitMods": [
+            {"description": "+154 to maximum [Mana|Mana]", "hash": "stat.explicit.stat_1050105434"},
+            {"description": "+3 to Level of all [Cold|Cold] [Spell|Spell] Skills", "hash": "stat.explicit.stat_2254480358"},
+            {"description": "67% increased [Critical|Critical Hit Chance] for [Spell|Spells]", "hash": "stat.explicit.stat_737908626"},
+            {"description": "Gain 20 Mana per enemy killed", "hash": "stat.explicit.stat_1368271171"}]}});
+        let (offer, texts) = offer_mods(&fetched);
+        assert_eq!(texts.get("stat_1368271171").map(|s| s.as_str()), Some("Gain 20 Mana per enemy killed"));
+        let (sim, in_range) = similarity(&wants, &offer);
+        eprintln!("sim {sim:.2}, {in_range} in range");
+        assert!(sim > 0.75 && in_range == 3, "{sim} {in_range}");
+    }
+
+    #[test]
+    fn resistances_as_one_total() {
+        let it = crate::parser::parse(include_str!("../tests/items/rare.txt")).unwrap();
+        let matched = stats::match_item(&it);
+        let c: Vec<&MatchedMod> = matched.iter().filter(|m| m.stat_id.is_some() && m.value.is_some() && m.line.kind != ModKind::Implicit).collect();
+        let w = make_wants(&it, &c);
+        let res = w.iter().find(|w| w.pseudo && w.key == "pseudo_total_elemental_resistance").expect("total res");
+        // 24 cold (implicit) + 11 x 3 all elemental + 38 lightning
+        assert_eq!(res.sv, 95.0);
+        assert!(!w.iter().any(|w| !w.pseudo && w.text.contains("Resistance")));
+        let offer = json!({"item": {"implicitMods": ["+20% to [Cold|Cold] Resistance"], "explicitMods": [
+            {"description": "+40% to [Fire|Fire] Resistance", "hash": "stat.explicit.stat_3372524247"},
+            {"description": "+12% to all [ElementalResistances|Elemental Resistances]", "hash": "stat.explicit.stat_2901986750"}]}});
+        assert_eq!(offer_mods(&offer).0.get("pseudo_total_elemental_resistance"), Some(&96.0));
     }
 
     #[test]
     fn removes_bait_and_duplicates() {
-        let mut v = vec![l(1.0, "bait", 1.0), l(20.0, "a", 2.0), l(21.0, "a", 2.0), l(22.0, "b", 5.0), l(25.0, "c", 1.0), l(26.0, "d", 1.0), l(30.0, "e", 3.0)];
+        let mut v = vec![l(1.0, "bait", 1.0), l(20.0, "a", 2.0), l(21.0, "a", 2.0), l(22.0, "b", 5.0), l(25.0, "c", 1.0), l(26.0, "d", 1.0), l(30.0, "e", 3.0), l(31.0, "f", 3.0), l(32.0, "g", 3.0)];
         let e = estimate(&mut v).unwrap();
         assert!(!v[0].kept);
         assert!(!v[2].kept);
         assert!(e.fast >= 20.0 && e.fair <= 26.0, "{e:?}");
+        // with few offers a cheap one is a real deal, not bait
+        let mut few = vec![l(7.0, "a", 1.0), l(14.0, "b", 1.0), l(28.0, "c", 1.0), l(35.0, "d", 1.0), l(36.0, "e", 1.0)];
+        estimate(&mut few).unwrap();
+        assert!(few[0].kept && few[1].kept);
     }
 
     #[test]

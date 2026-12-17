@@ -263,6 +263,7 @@ impl Trade {
         }
     }
 
+    #[allow(dead_code)]
     pub fn search_url(league: &str, search_id: &str) -> String {
         format!("https://www.pathofexile.com/trade2/search/poe2/{}/{search_id}", urlencode(league))
     }

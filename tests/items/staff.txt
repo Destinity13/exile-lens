@@ -1,0 +1,21 @@
+Item Class: Staves
+Rarity: Rare
+Gale Goad
+Chiming Staff
+--------
+Staff
+--------
+Requires: Level 36, 46 Int
+--------
+Item Level: 65
+--------
+Grants Skill: Level 14 Sigil of Power
+--------
+{ Prefix Modifier "Thaumaturgist's" (Tier: 5) — Mana }
++176(159-178) to maximum Mana
+{ Prefix Modifier "Frigid" (Tier: 3) — Cold, Gem }
++3 to Level of all Cold Spell Skills
+{ Suffix Modifier "of Agony" (Tier: 2) — Curse }
+18(13-18)% increased Curse Magnitudes
+{ Suffix Modifier "of Unmaking" (Tier: 4) — Critical }
+69(60-69)% increased Critical Hit Chance for Spells

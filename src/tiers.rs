@@ -109,7 +109,7 @@ mod tests {
 }
 
 /// Game data marks keywords as [Key|Shown text] or [Text]; keep only what the game shows.
-fn clean(s: &str) -> String {
+pub fn clean(s: &str) -> String {
     let mut out = String::new();
     let mut rest = s;
     while let Some(a) = rest.find('[') {

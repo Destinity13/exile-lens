@@ -67,7 +67,7 @@ img.ci { height: 1.35em; vertical-align: -0.38em; margin: 0 1px 0 3px; filter: d
 .trust .high { color: var(--v-good); } .trust .medium { color: var(--v-mid); } .trust .low { color: var(--warn); }
 
 /* market strip: every listing as a tick on a log scale, our estimate as the band */
-.strip { position: relative; height: 46px; margin: 14px 2px 2px; }
+.strip { position: relative; height: 46px; margin: 26px 2px 2px; }
 .strip .axis { position: absolute; left: 0; right: 0; top: 18px; height: 1px; background: var(--seam); }
 .strip .band { position: absolute; top: 9px; height: 19px; background: rgba(184,148,90,.13); border-left: 1px solid rgba(184,148,90,.5); border-right: 1px solid rgba(184,148,90,.5); }
 .strip .tk { position: absolute; top: 12px; width: 2px; height: 13px; margin-left: -1px; background: var(--brass-hi); }
@@ -75,6 +75,7 @@ img.ci { height: 1.35em; vertical-align: -0.38em; margin: 0 1px 0 3px; filter: d
 .strip .mk { position: absolute; top: 4px; width: 0; height: 29px; border-left: 2px solid var(--vellum); }
 .strip .lb .mny img.ci { height: 16px; vertical-align: -4px; }
 .strip .lb { position: absolute; top: 31px; font-size: 11.5px; color: var(--ash); transform: translateX(-50%); white-space: nowrap; }
+.strip .lb.up { top: -16px; color: var(--brass); }
 .strip .lb.l { transform: none; } .strip .lb.r { transform: translateX(-100%); }
 
 .acts { display: flex; gap: 6px; margin-top: 12px; }
@@ -225,6 +226,17 @@ html { overflow-x: hidden; }
 .bslot .w { grid-column: 2; color: var(--v-good); font-size: 12px; }
 .bnote { margin-top: 10px; padding: 7px 10px; font-size: 12.5px; border: 1px solid var(--seam); color: var(--text); }
 .bnote.err { border-color: var(--warn); color: var(--warn); } .bnote.ok { border-color: var(--v-good); color: var(--v-good); }
+.missing { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--seam); font-size: 12.5px; }
+.missing b { display: block; font: 13px "Fontin SmallCaps", serif; color: var(--brass-hi); font-weight: normal; margin-bottom: 3px; }
+.missing div { color: var(--mod, #8888ff); padding: 1px 0; } .missing span { color: var(--ash); }
+.basis { margin-top: 8px; font-size: 12px; color: var(--ash2); }
+td.fit { color: var(--ash2); font-size: 11.5px; }
+.welcome .wt { font: 22px "Fontin SmallCaps", serif; color: var(--brass-hi); }
+.welcome .ws { color: var(--ash); font-size: 13px; margin: 2px 0 12px; }
+.wstep { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--seam2); font-size: 13px; color: var(--ash); }
+.wstep b { display: block; color: var(--vellum); font: 15px "Fontin SmallCaps", serif; font-weight: normal; }
+.wstep .wn { width: 22px; height: 22px; border: 1px solid var(--brass); color: var(--brass-hi); display: grid; place-items: center; font: 13px "Fontin SmallCaps", serif; transform: rotate(45deg); margin-top: 3px; }
+.wstep .wn i { transform: rotate(-45deg); font-style: normal; }
 .amt.unsure { color: var(--warn); }
 .unsure-note { margin-top: 10px; padding: 7px 10px; border: 1px solid var(--warn); color: var(--warn); font-size: 12.5px; background: rgba(207,106,79,.07); }
 .acts button.go { border-color: var(--warn); color: var(--warn); }
@@ -366,7 +378,7 @@ function strip(d) {
   const ticks = ls.map((l) => `<i class="tk${l.kept ? "" : " out"}" style="left:${x(l.exalted)}%" title="${esc(money(l.exalted, d.div_in_ex))}${l.kept ? "" : ": " + esc(l.reason)}"></i>`).join("");
   const minv = Math.min(...vals) , maxv = Math.max(...(kept.length >= 2 ? kept : vals));
   return `<div class="strip"><div class="axis"></div><div class="band" style="left:${x(e.fast)}%;width:${(x(e.high) - x(e.fast)).toFixed(2)}%"></div>${ticks}<div class="mk" style="left:${x(e.fair)}%"></div>
-    <span class="lb l" style="left:0">${mny(minv, d.div_in_ex)}</span><span class="lb" style="left:${x(e.fair)}%">sell for</span><span class="lb r" style="left:100%">${mny(maxv, d.div_in_ex)}</span></div>`;
+    <span class="lb l" style="left:0">${mny(minv, d.div_in_ex)}</span><span class="lb up" style="left:${Math.min(88, Math.max(12, +x(e.fair)))}%">sell for</span><span class="lb r" style="left:100%">${mny(maxv, d.div_in_ex)}</span></div>`;
 }
 
 function trustText(e) {
@@ -382,8 +394,9 @@ function estimateSec(d) {
       <div class="worth"><div><div class="lead">${e.confidence === "low" ? "Rough guess" : "Sells for about"}</div><div class="amt${e.confidence === "low" ? " unsure" : ""}">${e.confidence === "low" ? "~" : ""}${mny(e.fair, div)}</div>
       <div class="alt">Quick sale ${mny(e.fast, div)}, patient ${mny(e.high, div)}</div></div>
       <div class="trust"><b class="${e.confidence}">${tw}</b>${tr}</div></div>${strip(d)}
-      ${e.confidence === "low" ? `<div class="unsure-note">Too few comparable offers for an exact price. Check the real market before you sell.</div>` : ""}
-      <div class="acts"><button data-act="open" class="${e.confidence === "low" ? "go" : ""}">${e.confidence === "low" ? "Check on trade site" : "Open trade site"}</button>${d.kind === "eval" ? `<button data-act="analyze" class="${state.weighing ? "on" : ""}">${state.weighing ? (state.weighing.finished ? "Values shown below" : `Checking modifier ${state.weighing.done + 1}\u2026`) : "Value per modifier"}</button>` : ""}<button data-act="pin" class="${state.pinned ? "on" : ""}">${state.pinned ? "Pinned" : "Pin"}</button></div></section>`;
+      ${d.basis ? `<div class="basis">Compared with: ${esc(d.basis)}</div>` : ""}
+      ${e.confidence === "low" ? `<div class="unsure-note">${e.n < 5 ? "Too few comparable offers for an exact price." : `Comparable offers range from ${money(e.fast, div)} to ${money(e.high, div)}, so the price is a rough guess.`} Check the cheapest ones on the trade site before you sell.</div>` : ""}
+      <div class="acts"><button data-act="open" class="${e.confidence === "low" ? "go" : ""}">${e.confidence === "low" ? "Check on trade site" : "Open trade site"}</button><button data-act="pin" class="${state.pinned ? "on" : ""}">${state.pinned ? "Pinned" : "Pin"}</button></div></section>`;
 }
 function scoreLine(d) {
   const sc = d.score; if (sc == null) return "";
@@ -434,6 +447,9 @@ function renderPrice(d) {
     let why = "";
     const bm = d.build && (d.build.matched || []).includes(m.text) ? `<span class="bmk" title="Your build wants this stat">build</span>` : "";
     if (m.impact) why = `<span class="why hot">${esc(m.impact)}</span>`;
+    else if (m.insight) why = `<span class="why ${m.effect === "up" ? "hot" : ""}">${esc(m.insight)}</span>`;
+    else if ((d.totals || []).some((t) => /Elemental Resistance/.test(t.text)) && /(Fire|Cold|Lightning|Elemental) Resist/.test(m.text) && !/Chaos/.test(m.text)) why = `<span class="why">Counted in the total elemental resistance below</span>`;
+    else if ((d.totals || []).some((t) => /Attributes/.test(t.text)) && /^\+\d+ to (Strength|Dexterity|Intelligence|all Attributes)/.test(m.text)) why = `<span class="why">Counted in the total attributes below</span>`;
     else if (m.dropped) why = `<span class="why">Barely affects the price</span>`;
     else if (m.note) why = `<span class="why">${esc(m.note)}</span>`;
     else if (m.best_at_ilvl && m.tier && m.tier > m.best_at_ilvl && m.tier_count) why = "";
@@ -448,8 +464,10 @@ function renderPrice(d) {
     craft = `<div class="craft"><div class="t">Room to craft: ${open} open</div><p>Most likely outcomes of adding a modifier at this item level, best tier shown:</p><ul>${list}</ul></div>`;
   }
   const rated = mods.map(verdict).filter(Boolean), good = rated.filter((v) => v.cls === "top" || v.cls === "good").length;
-  const modsSec = mods.length ? `<section><h2>Modifiers<small>${rated.length ? `${good} of ${rated.length} rolled well` : ""}</small></h2>${rows}${craft}</section>` : "";
-  const ls = (d.listings || []).slice(0, 10).map((l) => `<tr class="${l.kept ? "" : "out"}"><td class="p">${raw(l.amount, l.currency)}</td><td class="age">${ago(l.age_hours)}</td><td class="who">${esc(l.account.replace(/#\d+$/, ""))}</td><td class="flag">${l.kept ? "" : esc(l.reason)}</td></tr>`).join("");
+  const tot = (d.totals || []).length ? `<div class="missing"><b>Totals, the way buyers search</b>${d.totals.map((x) => `<div>${esc(x.text)}<span style="display:block;color:${x.effect === "up" ? "var(--v-top)" : "var(--ash)"}">${esc(x.insight)}</span></div>`).join("")}</div>` : "";
+  const miss = (d.missing || []).length ? `<div class="missing"><b>Why pricier offers cost more</b>${d.missing.map((x) => `<div>${esc(x.text)} <span>on ${x.count} of ${x.of} pricier offers, not on yours</span></div>`).join("")}</div>` : "";
+  const modsSec = mods.length ? `<section><h2>Modifiers<small>${rated.length ? `${good} of ${rated.length} rolled well` : ""}</small></h2>${rows}${tot}${miss}${craft}</section>` : "";
+  const ls = (d.listings || []).slice(0, 10).map((l) => `<tr class="${l.kept ? "" : "out"}"><td class="p">${raw(l.amount, l.currency)}</td><td class="age">${ago(l.age_hours)}</td><td class="who">${esc(l.account.replace(/#\d+$/, ""))}</td><td class="flag">${l.kept ? `<span style="color:var(--ash2)">${esc(l.fit || "")}</span>` : esc(l.reason)}</td></tr>`).join("");
   const filtered = (d.listings || []).filter((l) => !l.kept).length;
   const lsSec = ls ? `<section><h2>Current offers<small>${d.total ? `${d.total} online, ` : ""}${filtered ? `${filtered} ignored` : "cheapest first"}</small></h2><table>${ls}</table></section>` : "";
   const hl = highlights(d); state.glow = hl.map((x) => x[0]);
@@ -517,6 +535,17 @@ function highlights(d) {
   if (f && (f.uses_unique || f.better || (f.of && f.hit >= Math.max(2, Math.ceil(f.of * 0.6))))) out.unshift(["build", f.uses_unique ? "In your build" : f.better ? "Upgrade for your build" : "Fits your build"]);
   return out;
 }
+/* ---------------- start screen ---------------- */
+function welcome() {
+  const b = BUILD && BUILD.build;
+  const step = (n, t, p) => `<div class="wstep"><span class="wn"><i>${n}</i></span><div><b>${t}</b>${p}</div></div>`;
+  return `<section class="welcome"><div class="wt">Exile Lens is running</div><div class="ws">It waits in the background until you press the hotkey.</div>
+    ${step("1", "Hover an item, press Alt+E", "Price first, then every modifier with its tier and what the market says about it.")}
+    ${step("2", b ? `Your build: ${esc(b.ascendancy || b.class)}` : "Load your build", b ? "Items that fit it light up pink, with a comparison to what you wear." : `Copy a Path of Building code and use the <button class="lnk" data-tab="build">Build tab</button>. Items that fit light up pink.`)}
+    ${step("3", "Close and move", "Alt+E over nothing or ✕ closes. Hold ✥ to drag the panel anywhere.")}
+    ${step("4", "Quit", "Right-click the brass diamond in the taskbar tray and choose Quit Exile Lens.")}</section>`;
+}
+
 /* ---------------- build aware checks ---------------- */
 let BUILD = null, BUILDMSG = null;
 send({ cmd: "build-get" });
@@ -765,7 +794,7 @@ function render() {
   if (state.tab === "settings") { app.innerHTML = renderSettings(); return; }
   if (state.tab === "char" && d && d.view === "char") app.innerHTML = renderChar(d);
   else if (d && d.view !== "char") app.innerHTML = renderPrice(d);
-  else app.innerHTML = nav() + msg("Hover an item and press Alt+E", "Exile Lens reads the item, checks the market and rates every modifier.") + recentList() + foot(null);
+  else app.innerHTML = nav() + welcome() + recentList() + foot(null);
 }
 
 app.addEventListener("input", (ev) => {

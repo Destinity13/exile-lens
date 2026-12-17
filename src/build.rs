@@ -121,10 +121,10 @@ fn parse_pob_item(slot: &str, text: &str) -> Option<BuildItem> {
             continue;
         }
         // rune bonuses ("Bonded: ...") only count with the right rune, so they are left out
-        if l.starts_with("Bonded:") || l.contains("Grants Skill") || l.starts_with("Allocates ") {
-            continue;
-        }
         if let Some(m) = pob_mod_line(l) {
+            if m.starts_with("Bonded:") || m.contains("Grants Skill") || m.starts_with("Allocates ") {
+                continue;
+            }
             if m.chars().any(|c| c.is_ascii_digit()) {
                 mods.push(m);
             }
@@ -251,6 +251,13 @@ pub fn slots_for(item_class: &str) -> Vec<&'static str> {
 }
 
 fn key(text: &str) -> Option<(String, f64)> {
+    // resistances and attributes count as totals, the way they matter for a build
+    if let Some(v) = crate::pricing::ele_res(text) {
+        return Some(("+#% total elemental resistance".into(), v));
+    }
+    if let Some(v) = crate::pricing::attributes(text) {
+        return Some(("+# total to attributes".into(), v));
+    }
     let m = parser::parse_mod_line(text, parser::ModKind::Explicit, "", "", None, &[])?;
     // "Adds 10 to 20 ..." counts as its average
     let v = if m.values.len() == 2 && m.template.to_lowercase().starts_with("adds") { (m.values[0] + m.values[1]) / 2.0 } else { m.values.first().copied().unwrap_or(0.0) };
@@ -352,7 +359,7 @@ pub fn fit(item: &Item) -> Option<serde_json::Value> {
             let shown = if let Some(rest) = k.strip_prefix("adds # to # ") {
                 format!("{sign}{} average {rest}", fmt(d.abs()))
             } else {
-                k.replacen('#', &format!("{sign}{}", fmt(d.abs())), 1).replace('#', "")
+                k.trim_start_matches('+').replacen('#', &format!("{sign}{}", fmt(d.abs())), 1).replace('#', "")
             };
             deltas.push(serde_json::json!({ "text": tidy(&shown), "up": d > 0.0, "size": d.abs() / wanted.get(k).map_or(1.0, |w| w.0.max(1.0)) }));
         }
@@ -453,6 +460,7 @@ Implicits: 0
                 eprintln!("   {:<12} {:<8} {} / {}  {:?}", it.slot, it.rarity, it.name, it.base, it.mods.iter().take(3).collect::<Vec<_>>());
             }
             assert!(b.items.len() >= 5);
+            assert!(b.items.iter().all(|i| i.mods.iter().all(|m| !m.starts_with("Bonded"))));
         }
     }
 

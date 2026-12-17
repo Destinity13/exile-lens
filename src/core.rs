@@ -424,6 +424,11 @@ impl Core {
                     }
                 });
             }
+            c if self.debug && c.starts_with("test-json:") => {
+                if let Some(v) = std::fs::read_to_string(&c["test-json:".len()..]).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()) {
+                    let _ = sv.tx.send(Ui::Render(v));
+                }
+            }
             c if self.debug && c.starts_with("tab:") => shell.eval(&format!("state.tab={}; render()", json!(&c[4..]))),
             "ui-ready" => eprintln!("[ui] page loaded, version {}", env!("CARGO_PKG_VERSION")),
             // ---- build aware checks ----

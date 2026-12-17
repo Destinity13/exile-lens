@@ -51,6 +51,37 @@ fn main() {
         }
         return;
     }
+    // developer check: price one item text file with the live search (2 searches at most)
+    if let Some(i) = args.iter().position(|a| a == "--price-file") {
+        let Some(item) = args.get(i + 1).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| parser::parse(&t)) else {
+            eprintln!("no item");
+            return;
+        };
+        let league = args.get(i + 2).cloned().unwrap_or_else(|| "Conquerors of Wraeclast".into());
+        let mut n = ninja::Ninja::new(&league);
+        let _ = n.refresh();
+        let t = trade::Trade::new();
+        let r = pricing::price_check(item, &mut n, &league, Some(&t));
+        println!("total {}  basis: {}", r.total, r.basis);
+        if let Some(e) = &r.estimate {
+            println!("estimate fast {:.1} fair {:.1} high {:.1} ex, n {}, {}", e.fast, e.fair, e.high, e.n, e.confidence);
+        }
+        println!("note: {}", r.note);
+        for l in &r.listings {
+            println!("  {:>8.1} ex  sim {:.2}  {:<16} {}", l.exalted, l.sim, l.fit, if l.kept { String::new() } else { format!("[{}]", l.reason) });
+        }
+        for m in &r.mods {
+            println!("MOD {:<50} {}", m.text, m.insight.clone().unwrap_or_default());
+        }
+        for x in &r.missing {
+            println!("MISSING {} ({} of {})", x.text, x.count, x.of);
+        }
+        if let Ok(p) = std::env::var("EXILE_LENS_SAVE") {
+            let _ = std::fs::write(p, serde_json::to_string(&r).unwrap_or_default());
+        }
+        println!("URL {}", r.url.unwrap_or_default());
+        return;
+    }
     let cmd = args.first().map(|s| s.trim_start_matches('-').to_string());
     platform::main(cmd);
 }

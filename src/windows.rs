@@ -85,8 +85,14 @@ pub fn set_clipboard(t: &str) {
     }
 }
 
-/// Desktop notifications are not part of the Windows beta yet; the panel shows the same facts.
-pub fn notify(_title: &str, _body: &str) {}
+/// A Windows notification (price alerts, trade whispers, the start message).
+pub fn notify(title: &str, body: &str) {
+    let (t, b) = (title.to_string(), body.to_string());
+    // showing a toast can take a moment: never on the window's thread
+    std::thread::spawn(move || {
+        let _ = notify_rust::Notification::new().appname("Exile Lens").summary(&t).body(&b).show();
+    });
+}
 
 fn key(vk: u16, up: bool) -> INPUT {
     let scan = unsafe { MapVirtualKeyW(vk as u32, 0) } as u16;
@@ -397,6 +403,9 @@ fn run() {
     }
     // show the panel once at the start, so it is clear that the program runs
     let _ = tx.send(Ui::Command(json!({"cmd": "show"}).to_string()));
+    if std::env::var_os("EXILE_LENS_SMOKE_ITEM").is_none() {
+        notify("Exile Lens is running", "Hover an item and press Alt+E. Quit from the tray icon.");
+    }
     // automatic start test (used by the build server): rate one item from a file, then quit
     if let Some(item) = std::env::var_os("EXILE_LENS_SMOKE_ITEM") {
         let tx = tx.clone();

@@ -33,18 +33,28 @@
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="assets/shot-uniq.png" alt="Unique item with poe.ninja price">
-<p align="center"><sub><b>Uniques</b>: poe.ninja price, 7 day trend, live offers and your own price history</sub></p>
+<img src="assets/shot-ring2.png" alt="Rare ring with live price and market insight per modifier">
+<p align="center"><sub><b>Rares</b>: price from comparable offers, and under every modifier what the market says about it</sub></p>
 </td>
 <td width="50%" valign="top">
-<img src="assets/shot-rare.png" alt="Rare item with tiers and roll ratings">
-<p align="center"><sub><b>Rares</b>: live market price, tier and roll of every modifier, room to craft</sub></p>
+<img src="assets/shot-buildfit.png" alt="Build aware check">
+<p align="center"><sub><b>Your build</b>: load a Path of Building code and every check shows what fits and what beats your gear</sub></p>
 </td>
 </tr>
 <tr>
 <td valign="top">
-<img src="assets/shot-way.png" alt="Waystone danger rating">
-<p align="center"><sub><b>Waystones</b>: danger rating with the modifiers that can end your run</sub></p>
+<img src="assets/shot-staff.png" alt="Staff with an uncertain price">
+<p align="center"><sub><b>Honest prices</b>: when offers spread widely it says so, and opens the same comparable search on the trade site</sub></p>
+</td>
+<td valign="top">
+<img src="assets/shot-build.png" alt="Build tab">
+<p align="center"><sub><b>Build tab</b>: class, main skill and the target item for every slot</sub></p>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="assets/shot-uniq.png" alt="Unique item with poe.ninja price">
+<p align="center"><sub><b>Uniques</b>: poe.ninja price, 7 day trend and live offers</sub></p>
 </td>
 <td valign="top">
 <img src="assets/shot-market.png" alt="Market tab">
@@ -57,15 +67,18 @@
 
 ### 💰 Price
 - **Price first, always.** The price sits at the top. Everything else comes below it.
+- **Comparable, not identical.** Exile Lens searches the trade site the way an experienced trader would: the modifiers that make the item valuable must be there, most of the others too, and every value must sit close to yours (15 % below to 25 % above). Resistances and attributes count as totals, the way buyers search for them.
+- **Every offer is scored** by how close it is to your item. Far-off offers, bait prices and one seller flooding the list are left out, and you see which and why.
+- **Market insight under every modifier**, without extra searches: what comparable offers typically have, where yours stands, and whether offers with it cost more.
+- **Why pricier offers cost more**: modifiers that most of the more expensive comparable offers have and yours lacks.
+- **Honest about uncertainty.** Few offers or a wide spread is shown in red, with a button straight to the same comparable search on the trade site.
 - **Currency and uniques** get their poe.ninja price at once, with the 7 day trend.
-- **Rares, magic items and uniques** also get the current offers from the official trade site:
-  a fair price, a quick sale price and a patient price.
-- **Smart filtering.** Bait prices, one seller flooding the list and stale cheap offers are left
-  out of the estimate, and you can see which ones and why.
-- **Honest about uncertainty.** With too few comparable offers the price is shown in red as a
-  rough guess, with a button straight to the same search on the trade site.
-- **Value per modifier.** One click shows how much each modifier adds. On uniques it shows what
-  your roll is worth compared with any roll.
+
+### 🧬 Your build
+- **Load any build**: copy the Path of Building code (Mobalytics, poe.ninja, Maxroll and most guides have a "Copy PoB" button, pobb.in and poe.ninja/pob links work too) and click Import in the Build tab.
+- **Every check knows your build**: modifiers your build wants get a pink mark, and the panel says "Fits 3 of 5 stats your build wants" or "Upgrade for your build".
+- **Compared with what you wear**: click "I wear this" on your own items once, and later checks show exactly what you gain and lose.
+- **Uniques from your build** light up pink with their own sound.
 
 ### 🎲 Rolls
 - **Tier and roll for every modifier**, from Weak to Excellent, with the full tier ladder.
@@ -75,6 +88,7 @@
 ### ✨ Highlights and sounds
 | Colour | Means | Sound |
 | --- | --- | --- |
+| 🩷 Pink | Fits your build or beats your gear | A rising four-note chime |
 | 🟡 Gold | Worth a Divine or more | A bright chime, a fanfare from 50 Divine |
 | 🟣 Violet | Top tier rolls | A clear double tone |
 | 🟢 Green | Great crafting base | A soft tone |
@@ -149,7 +163,6 @@ Needs `webkit2gtk-4.1` and `gtk3`, and write access to `/dev/uinput` for your us
 
 - Typing into the search and league fields does not work while the panel refuses keyboard focus
   (Windows, and Linux in XWayland mode). Clicking and sliders work.
-- Windows has no desktop notifications for trade whispers and price alerts yet.
 - Offers are asking prices. Nobody outside GGG can see completed sales.
 
 ## Build from source
@@ -163,8 +176,8 @@ MSVC toolchain and the WebView2 runtime, which Windows 10 and 11 already have.
 
 ## Roadmap
 
-- **Build aware checks.** Paste a Path of Building code (Mobalytics, poe.ninja and most build sites offer one) and Exile Lens tells you which rolls matter for your build, marks items that fit and says when an item beats what you wear.
-- Desktop notifications on Windows.
+- Weighting stats by what your build actually scales (damage type, defence type) instead of by the build's items.
+- Your feedback decides the rest: open an [issue](../../issues) with an idea.
 
 See the [changelog](CHANGELOG.md) for what changed in each version.
 

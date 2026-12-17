@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (beta), 17 Dec 2026
+
+- **Much more accurate prices.** Comparable search instead of identical: key modifiers required, most side modifiers, values in a window around yours. Every offer is scored by how close it is; far-off offers no longer count. Example: a +3 cold staff went from "36 ex" to the real 1 to 5 ex.
+- Resistances and attributes are compared as totals, like buyers search
+- Market insight under every modifier and "why pricier offers cost more", without extra searches
+- Real cheap offers are no longer thrown out as bait when there are few offers
+- **Build aware checks**: import a Path of Building code, see what fits your build and what beats your gear, new Build tab, pink highlight and sound
+- "I wear this" to compare against your own items
+- Start screen, tray icon on Linux, start message on Linux and Windows
+- Windows: desktop notifications for price alerts and trade whispers
+- The trade site button opens the same comparable search
+
 ## 0.3.0 (beta), 17 Dec 2026
 
 First public release.
@@ -14,7 +26,3 @@ First public release.
 - Panel can be moved by dragging and resized from 70 to 220 percent
 - Typeface Alegreya (open license) built in, Fontin is used when installed
 
-## Planned
-
-- Build aware checks: paste a Path of Building code and see which items and rolls fit your build, and whether an item beats what you wear
-- Desktop notifications on Windows

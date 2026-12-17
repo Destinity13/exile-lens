@@ -28,7 +28,8 @@ fn socket_path() -> PathBuf {
 }
 
 pub fn main(cmd: Option<String>) {
-    if cmd.as_deref() == Some("after-update") {
+    let after_update = cmd.as_deref() == Some("after-update");
+    if after_update {
         // the previous version is just closing: give it a moment to free the socket
         std::thread::sleep(Duration::from_millis(1200));
     } else if let Ok(mut s) = UnixStream::connect(socket_path()) {
@@ -46,7 +47,7 @@ pub fn main(cmd: Option<String>) {
     let x11 = backend_is_x11();
     X11.store(x11, SeqCst);
     std::env::set_var("GDK_BACKEND", if x11 { "x11" } else { "wayland" });
-    run(cmd, x11);
+    run(cmd, x11, after_update || std::env::var_os("EXILE_LENS_BACKEND").is_some());
 }
 
 /// How the panel window is shown: "wayland" = layer-shell surface, "x11" = always-on-top popup
@@ -93,6 +94,47 @@ pub fn notify(title: &str, body: &str) {
             .args(["call", "--session", "--dest", "org.freedesktop.Notifications", "--object-path", "/org/freedesktop/Notifications",
                 "--method", "org.freedesktop.Notifications.Notify", "Exile Lens", "0", "dialog-information", title, body, "[]", "{}", "8000"])
             .spawn();
+    }
+}
+
+/// The icon in the system tray (KDE Plasma and other desktops with StatusNotifierItem): shows
+/// that Exile Lens runs, and is the way to open the panel and to quit.
+struct Tray {
+    tx: mpsc::Sender<Ui>,
+}
+
+impl ksni::Tray for Tray {
+    fn id(&self) -> String {
+        "exile-lens".into()
+    }
+    fn title(&self) -> String {
+        "Exile Lens".into()
+    }
+    fn tool_tip(&self) -> ksni::ToolTip {
+        ksni::ToolTip { title: "Exile Lens".into(), description: "Hover an item in Path of Exile 2 and press Alt+E".into(), ..Default::default() }
+    }
+    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
+        // a brass diamond on dark, drawn here so no image file has to ship
+        let n = 32i32;
+        let mut data = Vec::with_capacity((n * n * 4) as usize);
+        for y in 0..n {
+            for x in 0..n {
+                let d = (x - n / 2).abs() + (y - n / 2).abs();
+                let c: [u8; 4] = if d <= 9 { [255, 226, 196, 138] } else if d <= 13 { [255, 184, 148, 90] } else if d <= 15 { [255, 20, 16, 12] } else { [0, 0, 0, 0] };
+                data.extend_from_slice(&c);
+            }
+        }
+        vec![ksni::Icon { width: n, height: n, data }]
+    }
+    fn activate(&mut self, _x: i32, _y: i32) {
+        let _ = self.tx.send(Ui::Command(json!({"cmd": "toggle"}).to_string()));
+    }
+    fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
+        use ksni::menu::StandardItem;
+        let item = |label: &str, cmd: &'static str| -> ksni::MenuItem<Self> {
+            StandardItem { label: label.into(), activate: Box::new(move |t: &mut Self| { let _ = t.tx.send(Ui::Command(json!({"cmd": cmd}).to_string())); }), ..Default::default() }.into()
+        };
+        vec![item("Show or hide panel", "toggle"), item("Check for updates", "update-check"), ksni::MenuItem::Separator, item("Quit Exile Lens", "quit")]
     }
 }
 
@@ -274,7 +316,7 @@ impl GtkShell {
     }
 }
 
-fn run(first_cmd: Option<String>, x11: bool) {
+fn run(first_cmd: Option<String>, x11: bool, restarted: bool) {
     gtk::init().expect("GTK init failed (needs a graphical session)");
     let (tx, rx) = mpsc::channel::<Ui>();
     let sv = Services::new(tx.clone());
@@ -339,6 +381,18 @@ fn run(first_cmd: Option<String>, x11: bool) {
     }
 
     sv.start_background();
+    {
+        use ksni::blocking::TrayMethods;
+        let tray = Tray { tx: tx.clone() };
+        // keep the handle alive for the whole run, the icon disappears with it
+        match tray.spawn() {
+            Ok(h) => std::mem::forget(h),
+            Err(e) => eprintln!("[tray] no tray icon: {e}"),
+        }
+    }
+    if std::env::var_os("EXILE_LENS_QUIET").is_none() && !restarted {
+        notify("Exile Lens is running", "Hover an item and press Alt+E. Quit from the tray icon.");
+    }
 
     // ---- command socket (the global shortcut runs `exile-lens --price-check`) ----
     let _ = std::fs::remove_file(socket_path());
