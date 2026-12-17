@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 (beta), 17 Dec 2026
+
+- Quit means quit: after "Quit Exile Lens" the Alt+E shortcut no longer starts it again on Linux. Start it from the menu (or log in again) to use it
+- The first Alt+E right after a start no longer fails with "Virtual keyboard not ready"
+
 ## 0.4.1 (beta), 17 Dec 2026
 
 - Build import works with codes copied from Mobalytics and other sites on Linux (Wayland): when the browser and the game hand the clipboard over differently, Exile Lens now tries every way to read it instead of taking an old item text

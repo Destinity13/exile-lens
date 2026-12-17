@@ -502,7 +502,11 @@ impl Core {
                     shell.eval(&format!("window.el && el.buildState({})", build::overview()));
                 }
             }
-            "quit" => shell.quit(),
+            "quit" => {
+                // quit on purpose: the global shortcut must not start it again (see platform::main)
+                let _ = std::fs::write(config::dir().join("stopped"), "quit from the tray or panel\n");
+                shell.quit()
+            }
             _ => {}
         }
     }

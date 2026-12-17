@@ -43,6 +43,14 @@ pub fn main(cmd: Option<String>) {
     if matches!(cmd.as_deref(), Some("quit") | Some("hide")) {
         return;
     }
+    // the player quit Exile Lens: the hotkey alone does not bring it back, only starting it from
+    // the menu or the next login does
+    let stopped = config::dir().join("stopped");
+    if cmd.is_some() && !after_update && stopped.exists() {
+        eprintln!("[start] not started by {:?}: Exile Lens was quit, start it from the menu to use it again", cmd.as_deref().unwrap_or(""));
+        return;
+    }
+    let _ = std::fs::remove_file(&stopped);
     let cmd = cmd.filter(|c| c != "after-update");
     let x11 = backend_is_x11();
     X11.store(x11, SeqCst);
@@ -169,6 +177,14 @@ pub fn read_item(settings: &Mutex<config::Settings>, tx: &mpsc::Sender<Ui>, debu
     let before = CLIP_EVENTS.load(SeqCst);
     {
         let k = lock(&KEYBOARD);
+        let mut k = k;
+        // right after the start the virtual keyboard may still be on its way: wait for it briefly
+        let t = Instant::now();
+        while k.is_none() && !debug && t.elapsed() < Duration::from_millis(1500) {
+            drop(k);
+            std::thread::sleep(Duration::from_millis(25));
+            k = lock(&KEYBOARD);
+        }
         match k.as_ref() {
             // the only place where keys are sent: Ctrl(+Alt)+C, once
             Some(k) => k.copy_item(advanced),
