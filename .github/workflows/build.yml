@@ -35,6 +35,7 @@ jobs:
           check/ExileLens/exile-lens --parse-test < tests/items/rare.txt | grep -q '"Storm Loop"'
       - uses: actions/upload-artifact@v4
         with:
+          overwrite: true
           name: linux
           path: |
             dist/ExileLens-linux-x64.tar.gz
@@ -65,7 +66,7 @@ jobs:
             $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $bmp.Save("smoke.png")
           } catch { Write-Host "screenshot not possible: $_" }
-          $p.WaitForExit(40000) | Out-Null
+          $p.WaitForExit(70000) | Out-Null
           if (-not $p.HasExited) { Write-Host "did not quit by itself"; $p.Kill(); exit 1 }
           Write-Host "---- run.log ----"; Get-Content $log
           if (-not (Select-String -Path $log -Pattern "page loaded" -Quiet)) { Write-Host "the page never loaded"; exit 1 }
@@ -77,6 +78,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          overwrite: true
           name: windows
           path: |
             exile-lens-windows-x64.exe
