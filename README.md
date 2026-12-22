@@ -12,9 +12,9 @@
 </p>
 
 <p align="center">
-  <b>Hover an item. Press Alt+E. Know what it is worth, and whether it fits your build.</b><br>
-  Prices from truly comparable offers, what the market says about every modifier, and build aware checks.<br>
-  Native on Linux (KDE Plasma, Wayland) and Windows. One key, nothing else.
+  <b>Hover an item. Press one key. Know what it is worth, and whether it fits your build.</b><br>
+  Prices from offers you can buy right now, what the market says about every modifier, and build aware checks.<br>
+  Native on Linux (KDE Plasma, Wayland) and Windows. Works with a mouse, a trackpad or a Steam Controller.
 </p>
 
 <p align="center">
@@ -26,10 +26,10 @@
 </p>
 
 > [!TIP]
-> **New in 0.5.0:** prices from instant buyout offers (what you can really buy right now),
-> weapons compared by DPS and armour by its defences, your own price check key set in the panel,
-> Esc to close, typing in the search fields, and large controls for trackpads, Steam Controller
-> and Steam Deck. Earlier versions update themselves.
+> **New in 0.5:** prices from instant buyout offers, rare weapons and armour compared the way
+> buyers search (by item class with DPS or defences, not by one base type), your own price check
+> key, Esc to close, typing in the search fields, and large controls for trackpads, Steam
+> Controller and Steam Deck. Earlier versions update themselves.
 > [All changes](CHANGELOG.md)
 
 > [!NOTE]
@@ -42,8 +42,8 @@
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="assets/shot-ring2.png" alt="Rare ring with live price and market insight per modifier">
-<p align="center"><sub><b>Rares</b>: price from comparable offers, and under every modifier what the market says about it</sub></p>
+<img src="assets/shot-bow.png" alt="Rare bow priced against every bow with similar damage">
+<p align="center"><sub><b>Weapons</b>: compared with every weapon of the class that has similar DPS, the way buyers search</sub></p>
 </td>
 <td width="50%" valign="top">
 <img src="assets/shot-buildfit.png" alt="Build aware check">
@@ -52,12 +52,12 @@
 </tr>
 <tr>
 <td valign="top">
-<img src="assets/shot-staff.png" alt="Staff with an uncertain price">
-<p align="center"><sub><b>Honest prices</b>: when offers spread widely it says so, and opens the same comparable search on the trade site</sub></p>
+<img src="assets/shot-ring2.png" alt="Rare ring with live price and market insight per modifier">
+<p align="center"><sub><b>Rares</b>: price from offers you can buy right now, and under every modifier what the market says about it</sub></p>
 </td>
 <td valign="top">
-<img src="assets/shot-build.png" alt="Build tab">
-<p align="center"><sub><b>Build tab</b>: class, main skill and the target item for every slot</sub></p>
+<img src="assets/shot-robe.png" alt="Rare body armour priced by its energy shield">
+<p align="center"><sub><b>Armour</b>: compared by its defences across every base of the slot</sub></p>
 </td>
 </tr>
 <tr>
@@ -66,8 +66,18 @@
 <p align="center"><sub><b>Uniques</b>: poe.ninja price, 7 day trend and live offers</sub></p>
 </td>
 <td valign="top">
+<img src="assets/shot-way.png" alt="Waystone with deadly modifiers">
+<p align="center"><sub><b>Waystones</b>: modifiers that can end a run are flagged before you open the map</sub></p>
+</td>
+</tr>
+<tr>
+<td valign="top">
 <img src="assets/shot-market.png" alt="Market tab">
 <p align="center"><sub><b>Market</b>: currency and unique prices, trends, watchlist and price alerts</sub></p>
+</td>
+<td valign="top">
+<img src="assets/shot-build.png" alt="Build tab">
+<p align="center"><sub><b>Build tab</b>: class, main skill and the target item for every slot</sub></p>
 </td>
 </tr>
 </table>
@@ -76,11 +86,13 @@
 
 ### 💰 Price
 - **Price first, always.** The price sits at the top. Everything else comes below it.
-- **Comparable, not identical.** Exile Lens searches the trade site the way an experienced trader would: the modifiers that make the item valuable must be there, most of the others too, and every value must sit close to yours (15 % below to 25 % above). Resistances and attributes count as totals, the way buyers search for them.
-- **Every offer is scored** by how close it is to your item. Far-off offers, bait prices and one seller flooding the list are left out, and you see which and why.
+- **Offers you can really buy.** Live prices come from instant buyout offers. In-person offers, which are often bait or outdated, are only used when nothing else exists, and they are marked.
+- **Compared the way buyers search.** Rare weapons are compared with every weapon of their class that has similar physical, elemental or total DPS. Armour pieces are compared by armour, evasion and energy shield across every base of the slot. Damage and defences count at 20 % quality, as on the trade site. Rings, amulets and belts stay with their base because of the implicit, and staves, wands and sceptres because of the skill they grant.
+- **Close values, not just the same modifiers.** The modifiers that make the item valuable must be there, most of the others too, and every value must sit close to yours (15 % below to 25 % above). Resistances and attributes count as totals.
+- **Every offer is scored** by how close it is to your item. Far-off offers and one seller flooding the list are left out, and you see which and why.
 - **Market insight under every modifier**, without extra searches: what comparable offers typically have, where yours stands, and whether offers with it cost more.
 - **Why pricier offers cost more**: modifiers that most of the more expensive comparable offers have and yours lacks.
-- **Honest about uncertainty.** Few offers or a wide spread is shown in red, with a button straight to the same comparable search on the trade site.
+- **Honest about uncertainty.** Few offers or a wide spread is shown as a rough estimate. When nothing close is on the market, you see offers that are at least as good, and the panel says so.
 - **Currency and uniques** get their poe.ninja price at once, with the 7 day trend.
 
 ### 🧬 Your build
@@ -106,13 +118,20 @@
 
 Sounds are short and quiet. One slider sets the volume, 0 turns them off.
 
+### 🎮 Mouse, trackpad or controller
+- **Your own price check key**, picked in the panel. A new key works at once.
+- **Esc closes the panel.** So does the price check key with nothing under the pointer.
+- **Type in the search fields**: click a field and type, Esc or Enter gives the keyboard back to the game.
+- **Large controls**: bigger buttons and scroll buttons for trackpads, Steam Controller and Steam Deck. Every choice is one click, there are no dropdowns.
+- **Drag to scroll**, **hold ✥ to move** the panel, and set **any size** from 70 % to 220 %.
+
 ### 🧭 More
 - **Market tab** with search, categories, watchlist and price alerts.
 - **Character tab** with level, deaths, maps per hour and trade whispers, read from the game log.
 - **Campaign guide** that follows you zone by zone.
 - **Pin and compare** two items side by side.
 - **Recent checks** to reopen anything you looked at.
-- **Move it anywhere**: hold ✥ and drag. **Any size**: from 70 % to 220 %.
+- **Status list** that shows what works and what does not, with a button that copies diagnostics for a bug report. No names, no paths.
 - **Updates itself** from this repository, checked against a SHA-256 checksum. Can be turned off.
 
 ## Is this allowed?
@@ -125,7 +144,7 @@ Exile Lens is built around Grinding Gear Games' rules for third-party tools.
 | Do not touch the game | It never reads or changes game memory or game files. |
 | Logs only with the player's knowledge | The only game file it opens is `Client.txt`, **read only**. |
 | Clipboard | Read **once** per key press. |
-| Trade site | Uses the same search as other price tools, stays well below its rate limits, never retries a rejected request, and caches results so the same item costs no second search. Live search can be turned off. |
+| Trade site | Uses the same search as other price tools, at most three searches per check, stays well below the site's rate limits, never retries a rejected request, pauses by itself before a limit is reached, and caches results so the same item costs no second search. Live search can be turned off. |
 
 The trade site search is tolerated by GGG but not an officially documented interface. No tool can
 promise what GGG decides in the future, so use it at your own judgement.
@@ -176,7 +195,12 @@ Needs `webkit2gtk-4.1` and `gtk3`, and write access to `/dev/uinput` for your us
 | Size, sound, live search, updates | **⚙** |
 | Quit | Right-click the brass diamond in the tray, **Quit Exile Lens** |
 
-<p align="center"><img src="assets/shot-settings.png" alt="Settings" width="420"></p>
+<table>
+<tr>
+<td width="50%" valign="top"><img src="assets/shot-start.png" alt="Start screen"><p align="center"><sub>The start screen tells you the key and how to close and quit</sub></p></td>
+<td width="50%" valign="top"><img src="assets/shot-settings.png" alt="Settings"><p align="center"><sub>Settings: key, league, side, size, offers, sounds, updates and status</sub></p></td>
+</tr>
+</table>
 
 ### 🎮 Steam Controller and Steam Deck
 
@@ -192,9 +216,10 @@ Exile Lens is made to be used with a trackpad as the mouse.
 
 ## Known limits
 
-- Typing into the search and league fields does not work while the panel refuses keyboard focus
-  (Windows, and Linux in XWayland mode). Clicking and sliders work.
 - Offers are asking prices. Nobody outside GGG can see completed sales.
+- The game has to run in English. Item texts in other languages are not read yet.
+- Windows: use Windowed Fullscreen. No overlay can draw over exclusive fullscreen.
+- Linux: sending the copy shortcut needs write access to `/dev/uinput`. The status list under ⚙ tells you if it is missing.
 
 ## Build from source
 
@@ -208,6 +233,7 @@ MSVC toolchain and the WebView2 runtime, which Windows 10 and 11 already have.
 ## Roadmap
 
 - Weighting stats by what your build actually scales (damage type, defence type) instead of by the build's items.
+- Item texts in other game languages.
 - Your feedback decides the rest: open an [issue](../../issues) with an idea.
 
 See the [changelog](CHANGELOG.md) for what changed in each version.

@@ -109,7 +109,68 @@ pub struct Total {
     pub effect: String,
 }
 
+/// Trade site category of an item class. `true`: buyers of rare items of this class search by
+/// the class and its damage or defences, not by one base type (martial weapons, armour pieces),
+/// so comparable offers come from every base. `false`: the base itself matters (the skill a
+/// wand, staff or sceptre grants, the implicit of a ring, amulet, belt or quiver), and the
+/// category is only used when the base is not in the trade list.
+fn category(item_class: &str) -> Option<(&'static str, bool)> {
+    Some(match item_class {
+        "Bows" => ("weapon.bow", true),
+        "Crossbows" => ("weapon.crossbow", true),
+        "Quarterstaves" => ("weapon.warstaff", true),
+        "One Hand Maces" => ("weapon.onemace", true),
+        "Two Hand Maces" => ("weapon.twomace", true),
+        "One Hand Swords" => ("weapon.onesword", true),
+        "Two Hand Swords" => ("weapon.twosword", true),
+        "One Hand Axes" => ("weapon.oneaxe", true),
+        "Two Hand Axes" => ("weapon.twoaxe", true),
+        "Spears" => ("weapon.spear", true),
+        "Flails" => ("weapon.flail", true),
+        "Daggers" => ("weapon.dagger", true),
+        "Claws" => ("weapon.claw", true),
+        "Body Armours" => ("armour.chest", true),
+        "Helmets" => ("armour.helmet", true),
+        "Gloves" => ("armour.gloves", true),
+        "Boots" => ("armour.boots", true),
+        "Shields" => ("armour.shield", true),
+        "Bucklers" => ("armour.buckler", true),
+        "Foci" => ("armour.focus", true),
+        "Staves" => ("weapon.staff", false),
+        "Wands" => ("weapon.wand", false),
+        "Sceptres" => ("weapon.sceptre", false),
+        "Quivers" => ("armour.quiver", false),
+        "Amulets" => ("accessory.amulet", false),
+        "Rings" => ("accessory.ring", false),
+        "Belts" => ("accessory.belt", false),
+        "Jewels" => ("jewel", false),
+        _ => return None,
+    })
+}
+
+/// The category to search by instead of the base type, when that is the better comparison.
+fn search_category(item: &Item) -> Option<&'static str> {
+    if item.rarity == "Unique" {
+        return None;
+    }
+    let (id, by_class) = category(&item.item_class)?;
+    let known = trade::KNOWN.0.contains(&base_type(item));
+    // an unidentified item is bought for its base and item level, so that one keeps its base
+    let rare = (item.rarity == "Rare" || item.rarity == "Magic") && !item.unidentified && !item.mods.is_empty();
+    (!known || (by_class && rare)).then_some(id)
+}
+
 pub fn base_type(item: &Item) -> String {
+    // The name line of magic and normal items carries affixes or "Superior". Whenever the base
+    // line is not a type the trade site knows as it stands, the longest known type inside the
+    // item's lines is the base.
+    if !trade::KNOWN.0.contains(&item.base_type) {
+        let lines = [&item.base_type, &item.name];
+        let best = trade::KNOWN.0.iter().filter(|t| t.len() >= 4 && lines.iter().any(|l| l.contains(t.as_str()))).max_by_key(|t| t.len());
+        if let Some(b) = best {
+            return b.clone();
+        }
+    }
     if item.rarity == "Magic" || item.rarity == "Normal" {
         let n = if item.rarity == "Magic" { &item.base_type } else { &item.name };
         if let Some(b) = BASES.iter().find(|b| n.contains(**b)) {
@@ -290,14 +351,21 @@ fn equip_want(name: &str, v: f64, label: &str) -> Want {
 fn equip_wants(item: &Item) -> Vec<Want> {
     let p = &item.props;
     let mut out = Vec::new();
+    // The trade site compares physical damage and defences at 20 % quality. Quality is a
+    // multiplier of its own, so an item below 20 % is counted as what it will be at 20 %
+    // (corrupted items cannot gain quality and count as they are).
+    let q = item.quality.unwrap_or(0) as f64;
+    let qf = if !item.corrupted && q < 20.0 { 1.2 / (1.0 + q / 100.0) } else { 1.0 };
+    let at = if qf > 1.0 { " at 20 % quality" } else { "" };
     if p.aps > 0.0 && p.dps() >= 10.0 {
-        let (pd, ed, d) = (p.pdps(), p.edps(), p.dps());
+        let (pd, ed) = (p.pdps() * qf, p.edps());
+        let d = pd + ed + p.chaos * p.aps;
         if pd >= d * 0.6 {
-            out.push(equip_want("pdps", pd, "physical DPS"));
+            out.push(equip_want("pdps", pd, &format!("physical DPS{at}")));
         } else if ed >= d * 0.6 {
             out.push(equip_want("edps", ed, "elemental DPS"));
         } else {
-            out.push(equip_want("dps", d, "total DPS"));
+            out.push(equip_want("dps", d, &format!("total DPS{at}")));
         }
         return out;
     }
@@ -305,7 +373,7 @@ fn equip_wants(item: &Item) -> Vec<Want> {
     if top >= 20.0 {
         for (name, v, label) in [("ar", p.armour, "Armour"), ("ev", p.evasion, "Evasion"), ("es", p.es, "Energy Shield")] {
             if v >= top * 0.3 {
-                out.push(equip_want(name, v, label));
+                out.push(equip_want(name, (v * qf).round(), &format!("{label}{at}")));
             }
         }
     }
@@ -440,7 +508,12 @@ fn build_query(item: &Item, mods: &[&MatchedMod]) -> Value {
         query.insert("type".into(), json!(item.base_type));
         type_filters["rarity"] = json!({"option": "unique"});
     } else {
-        query.insert("type".into(), json!(base_type(item)));
+        match search_category(item) {
+            Some(cat) => type_filters["category"] = json!({"option": cat}),
+            None => {
+                query.insert("type".into(), json!(base_type(item)));
+            }
+        }
         if item.rarity == "Rare" || item.rarity == "Magic" {
             type_filters["rarity"] = json!({"option": "nonunique"});
         }
@@ -588,9 +661,11 @@ fn live_search(item: &Item, cands: &[&MatchedMod], trade: &trade::Trade, ninja: 
     let dropped = Vec::new();
     // never send a search the trade site would reject: the base type (and unique name) must be known
     let q0 = build_query(item, &[]);
-    let type_ok = q0["query"]["type"].as_str().map_or(false, |t| trade::KNOWN.0.contains(t));
+    let by_category = !q0["query"]["filters"]["type_filters"]["filters"]["category"].is_null();
+    let type_ok = by_category || q0["query"]["type"].as_str().map_or(false, |t| trade::KNOWN.0.contains(t));
     let name_ok = q0["query"]["name"].as_str().map_or(true, |n| trade::KNOWN.1.contains(n));
     if !type_ok || !name_ok {
+        eprintln!("[check] not in the trade list: class {:?}, rarity {}, name {:?}, base {:?}", item.item_class, item.rarity, item.name, item.base_type);
         res.note = "This item type is not in the trade list of this version. Use the trade site button.".into();
         return dropped;
     }
@@ -665,6 +740,9 @@ fn live_search(item: &Item, cands: &[&MatchedMod], trade: &trade::Trade, ninja: 
     } else {
         format!("Must have {}, plus {} of your {} other stats, values close to yours", key_names.join(", "), opt_min, n)
     };
+    if by_category {
+        res.basis = format!("Any base of this item class. {}", res.basis);
+    }
     res.basis = format!("{}. {}", res.basis, if with_in_person { "Too few instant buyout offers, so in-person offers are included" } else if trade::offers() == "securable" { "Instant buyout offers only" } else { "In-person offers of online players" });
     let raw = match trade.fetch(&s, 40) {
         Ok(r) => r,
@@ -738,7 +816,7 @@ fn live_search(item: &Item, cands: &[&MatchedMod], trade: &trade::Trade, ninja: 
                 effect = "flat".into();
             }
         } else if with.len() >= 3 && without.is_empty() && !kept.is_empty() && !req.iter().any(|r| r.key == w.key) {
-            lines.push("Every comparable offer has it: buyers expect it on this base".into());
+            lines.push("Every comparable offer has it: buyers expect it on items like this".into());
             effect = "up".into();
         }
         if !lines.is_empty() {
@@ -1144,4 +1222,50 @@ mod tests {
         let it = Item { rarity: "Magic".into(), base_type: "Glowing Sapphire Ring of the Fox".into(), ..Default::default() };
         assert_eq!(base_type(&it), "Sapphire Ring");
     }
+    #[test]
+    fn base_of_items_with_affixes_in_the_name() {
+        let magic = crate::parser::parse("Item Class: Life Flasks\nRarity: Magic\nSeething Ultimate Life Flask of the Abundant\n--------\nItem Level: 80\n").unwrap();
+        assert_eq!(base_type(&magic), "Ultimate Life Flask");
+        let normal = crate::parser::parse("Item Class: Body Armours\nRarity: Normal\nSuperior Vile Robe\n--------\nQuality: +12% (augmented)\nEnergy Shield: 201 (augmented)\n--------\nItem Level: 80\n").unwrap();
+        assert_eq!(base_type(&normal), "Vile Robe");
+        let rare = crate::parser::parse(include_str!("../tests/items/robe.txt")).unwrap();
+        assert_eq!(base_type(&rare), "Vile Robe");
+    }
+
+    #[test]
+    fn rare_weapons_and_armour_are_searched_by_class() {
+        let cat = |q: &Value| q["query"]["filters"]["type_filters"]["filters"]["category"]["option"].as_str().map(String::from);
+        let bow = crate::parser::parse(include_str!("../tests/items/bow.txt")).unwrap();
+        let q = build_query(&bow, &[]);
+        assert_eq!(cat(&q).as_deref(), Some("weapon.bow"));
+        assert!(q["query"]["type"].is_null());
+        let robe = crate::parser::parse(include_str!("../tests/items/robe.txt")).unwrap();
+        assert_eq!(cat(&build_query(&robe, &[])).as_deref(), Some("armour.chest"));
+        // the base matters for rings (implicit) and staves (granted skill): searched by base
+        for (text, base) in [(include_str!("../tests/items/rare.txt"), "Sapphire Ring"), (include_str!("../tests/items/staff.txt"), "Chiming Staff")] {
+            let item = crate::parser::parse(text).unwrap();
+            let q = build_query(&item, &[]);
+            assert_eq!(cat(&q), None, "{base}");
+            assert_eq!(q["query"]["type"].as_str(), Some(base));
+        }
+        // uniques always by name and base
+        let uniq = crate::parser::parse(include_str!("../tests/items/uniq.txt")).unwrap();
+        assert_eq!(cat(&build_query(&uniq, &[])), None);
+    }
+
+    #[test]
+    fn damage_and_defences_count_at_20_quality() {
+        let mut bow = crate::parser::parse(include_str!("../tests/items/bow.txt")).unwrap();
+        let at20 = equip_wants(&bow)[0].v;
+        // the same bow without quality: its numbers are lower by the quality multiplier, the search value is the same
+        bow.quality = Some(0);
+        bow.props.phys /= 1.2;
+        let at0 = equip_wants(&bow)[0].v;
+        assert!((at20 - at0).abs() < 0.01, "{at20} vs {at0}");
+        assert!(equip_wants(&bow)[0].text.contains("at 20 % quality"));
+        // corrupted items stay as they are
+        bow.corrupted = true;
+        assert!(equip_wants(&bow)[0].v < at20 - 20.0);
+    }
+
 }

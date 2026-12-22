@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 (beta), 23 Dec 2026
+
+- **Rare weapons and armour are compared across every base of their class**, the way buyers search: a bow against every bow with similar DPS, a body armour against every body armour with similar defences. Many more comparable offers, and prices for items whose own base is hardly ever listed. Rings, amulets, belts, staves, wands and sceptres stay with their base, because the implicit or the granted skill decides their price
+- Damage and defences count at 20 % quality, as on the trade site, so an item without quality is no longer rated too low
+- Items whose base is not in the trade list are searched by their class instead of showing no price
+- Magic and normal items: the base is found even with affixes or "Superior" in the name
+- README, banner and all screenshots renewed
+
 ## 0.5.0 (beta), 22 Dec 2026
 
 - **Prices from instant buyout offers.** Live prices now come from offers that can be bought at once, the way the trade site itself searches by default. In-person offers, which are often bait or outdated, are only used when nothing else exists, and are marked
