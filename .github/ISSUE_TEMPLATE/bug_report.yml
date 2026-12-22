@@ -17,7 +17,7 @@ body:
     attributes:
       label: Exile Lens version
       description: Shown in the settings (⚙) at "Update automatically".
-      placeholder: "0.3.0"
+      placeholder: "0.5.0"
     validations:
       required: true
   - type: textarea
@@ -27,6 +27,12 @@ body:
       description: What did you do, what did you expect, what did you see?
     validations:
       required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Open the settings (⚙), click "Copy diagnostics" under Status and paste here. They contain no names, paths or keys.
+      render: text
   - type: textarea
     id: item
     attributes:

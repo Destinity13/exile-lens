@@ -31,6 +31,12 @@ pub struct Settings {
     pub auto_update: bool,
     /// Volume of the short sound for special items, 0.0 (off) to 1.0
     pub sound: f64,
+    /// Offers used for live prices: "instant" (instant buyout) or "online" (in-person offers)
+    pub offers: String,
+    /// The price check key, e.g. "Alt+E"
+    pub hotkey: String,
+    /// Larger buttons and text for trackpads and controllers
+    pub large_ui: bool,
 }
 
 impl Default for Settings {
@@ -49,6 +55,9 @@ impl Default for Settings {
             display: "auto".into(),
             auto_update: true,
             sound: 0.4,
+            offers: "instant".into(),
+            hotkey: "Alt+E".into(),
+            large_ui: false,
         }
     }
 }

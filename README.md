@@ -26,9 +26,10 @@
 </p>
 
 > [!TIP]
-> **New in 0.4.0:** much more accurate prices from comparable offers, market insight under every
-> modifier, and build aware checks: import your Path of Building code and every Alt+E tells you
-> what fits your build and what beats your gear. Exile Lens 0.3.0 updates itself.
+> **New in 0.5.0:** prices from instant buyout offers (what you can really buy right now),
+> weapons compared by DPS and armour by its defences, your own price check key set in the panel,
+> Esc to close, typing in the search fields, and large controls for trackpads, Steam Controller
+> and Steam Deck. Earlier versions update themselves.
 > [All changes](CHANGELOG.md)
 
 > [!NOTE]
@@ -120,7 +121,7 @@ Exile Lens is built around Grinding Gear Games' rules for third-party tools.
 
 | Rule | What Exile Lens does |
 | --- | --- |
-| One action per key press | Alt+E sends the game's own copy shortcut **once**. Nothing repeats, nothing is automated. |
+| One action per key press | The price check key sends the game's own copy shortcut **once**. Holding the key down still gives exactly one check. Nothing repeats, nothing is automated. |
 | Do not touch the game | It never reads or changes game memory or game files. |
 | Logs only with the player's knowledge | The only game file it opens is `Client.txt`, **read only**. |
 | Clipboard | Read **once** per key press. |
@@ -137,7 +138,7 @@ promise what GGG decides in the future, so use it at your own judgement.
 2. Put it in a folder of its own and start it. A brass diamond appears in the tray and the panel
    shows once.
 3. In Path of Exile 2 use **Windowed Fullscreen**. No overlay can draw over exclusive fullscreen.
-4. Hover an item and press **Alt+E**.
+4. Hover an item and press **Alt+E**. You can pick another key under **⚙**.
 
 Windows SmartScreen may warn about an unknown publisher, because the file is not code signed.
 Click *More info* and *Run anyway*. Quit Exile Lens from its tray icon.
@@ -149,9 +150,14 @@ tar xzf ExileLens-linux-x64.tar.gz
 cd ExileLens && ./install.sh
 ```
 
-The installer copies everything to `~/.local/share/exile-lens`, adds autostart and, on KDE Plasma,
-binds **Alt+E**. Log out and in once. On other desktops bind any key to
-`~/.local/share/exile-lens/exile-lens --price-check`.
+The installer copies everything to `~/.local/share/exile-lens` and adds autostart. Start Exile
+Lens from the menu. The price check key is **Alt+E** until you pick another one under **⚙**, and a
+new key works at once.
+
+On KDE Plasma the key is registered with the desktop's own shortcut service, only while Exile Lens
+runs. On other desktops it is grabbed through X11, which also covers games running through
+XWayland. If your desktop offers neither, bind any key to
+`~/.local/share/exile-lens/exile-lens --price-check` in its shortcut settings.
 
 Needs `webkit2gtk-4.1` and `gtk3`, and write access to `/dev/uinput` for your user (usually the
 `input` group or a udev rule).
@@ -160,15 +166,29 @@ Needs `webkit2gtk-4.1` and `gtk3`, and write access to `/dev/uinput` for your us
 
 | | |
 | --- | --- |
-| Check an item | **Alt+E** while hovering it |
+| Check an item | **Alt+E** while hovering it (the key is yours to choose under **⚙**) |
 | Load your build | Copy a Path of Building code or pobb.in link, then **Build** tab, **Import build from clipboard** |
 | Compare with your gear | Check an item you wear, click **I wear this** |
-| Close the panel | **Alt+E** over nothing, or **✕** |
+| Close the panel | **Esc**, the price check key over nothing, or **✕** |
+| Type in a search field | Click it. Esc or Enter gives the keyboard back to the game |
+| Scroll without a wheel | Drag the panel content, or turn on **Large controls** for scroll buttons |
 | Move the panel | Hold **✥** and drag |
 | Size, sound, live search, updates | **⚙** |
 | Quit | Right-click the brass diamond in the tray, **Quit Exile Lens** |
 
 <p align="center"><img src="assets/shot-settings.png" alt="Settings" width="420"></p>
+
+### 🎮 Steam Controller and Steam Deck
+
+Exile Lens is made to be used with a trackpad as the mouse.
+
+1. In Steam Input, bind a back grip to the key combination of your price check key, for example
+   Alt+E.
+2. Turn on **Large controls** under **⚙**: bigger buttons, and a bar with two wide scroll buttons.
+3. Point at an item with the trackpad and press the grip. Everything in the panel works with a
+   click, nothing needs a keyboard. Dragging the content scrolls it.
+
+<p align="center"><img src="assets/shot-large.png" alt="Large controls and the key choice" width="420"></p>
 
 ## Known limits
 

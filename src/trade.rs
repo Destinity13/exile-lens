@@ -30,8 +30,40 @@ pub fn urlencode(s: &str) -> String {
         .collect()
 }
 
+/// Which offers a search asks for: "securable" = instant buyout (anyone can buy them at once, so
+/// a fake cheap price does not survive), "online" = in-person offers of players who are online.
+static STATUS: std::sync::Mutex<&'static str> = std::sync::Mutex::new("securable");
+
+pub fn set_offers(mode: &str) {
+    *STATUS.lock().unwrap_or_else(|e| e.into_inner()) = if mode == "online" { "online" } else { "securable" };
+}
+
+pub fn offers() -> &'static str {
+    *STATUS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn block_file() -> std::path::PathBuf {
+    crate::config::dir().join("trade-pause")
+}
+
+/// Remembers a pause ordered by the trade site (HTTP 429) as "<policy> <unix time it ends>".
+fn save_block(policy: &str, secs: u64) {
+    let until = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) + secs;
+    let _ = std::fs::create_dir_all(crate::config::dir());
+    let _ = std::fs::write(block_file(), format!("{policy} {until}\n"));
+}
+
+fn saved_block() -> Option<(String, u64)> {
+    let s = std::fs::read_to_string(block_file()).ok()?;
+    let mut it = s.split_whitespace();
+    let (policy, until) = (it.next()?.to_string(), it.next()?.parse::<u64>().ok()?);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    // never trust a stored pause of more than two hours (a wrong clock must not lock the search)
+    (until > now && until - now <= 7200).then(|| (policy, until - now))
+}
+
 pub fn empty_query() -> Value {
-    json!({"query": {"status": {"option": "online"}, "stats": [{"type": "and", "filters": []}], "filters": {}}, "sort": {"price": "asc"}})
+    json!({"query": {"status": {"option": offers()}, "stats": [{"type": "and", "filters": []}], "filters": {}}, "sort": {"price": "asc"}})
 }
 
 /// https://www.pathofexile.com/trade2/search/poe2/<league>?q=<query json>
@@ -79,11 +111,29 @@ pub struct SearchResult {
 impl Trade {
     pub fn new() -> Self {
         let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).user_agent(USER_AGENT).build();
-        Trade { agent, policies: Mutex::new(HashMap::new()), rejected: Mutex::new(0), current: Default::default() }
+        let t = Trade { agent, policies: Mutex::new(HashMap::new()), rejected: Mutex::new(0), current: Default::default() };
+        // a pause the trade site ordered is kept across restarts
+        if let Some((policy, left)) = saved_block() {
+            t.policies.lock().unwrap_or_else(|e| e.into_inner()).entry(policy.clone()).or_insert_with(|| Policy { rules: Self::default_rules(&policy), ..Default::default() }).blocked_until = Some(Instant::now() + Duration::from_secs(left));
+        }
+        t
+    }
+
+    /// Is the live search usable right now, and if not, why (for the status list)
+    pub fn state(&self) -> (bool, String) {
+        if *self.rejected.lock().unwrap_or_else(|e| e.into_inner()) >= 2 {
+            return (false, "paused itself after rejected requests, restart Exile Lens to try again".into());
+        }
+        let now = Instant::now();
+        let left = self.policies.lock().unwrap_or_else(|e| e.into_inner()).values().filter_map(|p| p.blocked_until).filter(|b| *b > now).map(|b| (b - now).as_secs() + 1).max();
+        match left {
+            Some(s) => (false, format!("the trade site asked for a pause, {s} s left")),
+            None => (true, format!("ready, {}", if offers() == "securable" { "instant buyout offers" } else { "in-person offers" })),
+        }
     }
 
     fn default_rules(policy: &str) -> Vec<(u32, u64)> {
-        if policy.contains("search") { vec![(4, 5), (12, 60), (40, 300)] } else { vec![(10, 5), (30, 60)] }
+        if policy.contains("search") { vec![(3, 10), (10, 60), (25, 300)] } else { vec![(8, 5), (25, 60)] }
     }
 
     /// Takes a slot for one request, waiting at most 12 s in total. If the limit needs a longer
@@ -166,11 +216,14 @@ impl Trade {
                     // active penalty from the server
                     if st.len() >= 3 && st[2] > 0 {
                         pol.blocked_until = Some(Instant::now() + Duration::from_secs(st[2]));
+                        save_block(policy, st[2]);
                     }
                     // the server counts more hits than we sent (browser, other tools): when its
                     // counter is one below the limit, pause for that rule's whole window
                     else if !st.is_empty() && st[0] + 1 >= f[0] {
                         pol.blocked_until = Some(Instant::now() + Duration::from_secs(f[1]));
+                        // remembered across restarts too: a fresh start must not use up the rest
+                        save_block(policy, f[1]);
                     }
                 }
             }
@@ -199,6 +252,7 @@ impl Trade {
                     let secs: u64 = resp.header("Retry-After").and_then(|v| v.parse().ok()).unwrap_or(60);
                     self.learn(policy, &resp);
                     self.policies.lock().unwrap_or_else(|e| e.into_inner()).entry(policy.to_string()).or_default().blocked_until = Some(Instant::now() + Duration::from_secs(secs));
+                    save_block(policy, secs);
                     return Err(format!("Trade search is cooling down, try again in {secs} s"));
                 }
                 // any other rejection: never retry, count it

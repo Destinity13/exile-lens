@@ -1,6 +1,6 @@
 [package]
 name = "exile-lens"
-version = "0.4.2"
+version = "0.5.0"
 edition = "2021"
 description = "Price-check overlay for Path of Exile 2 (Linux and Windows)"
 license = "MIT"
@@ -24,6 +24,7 @@ gtk-layer-shell = { version = "0.8", features = ["v0_6"] }
 glib = "0.18"
 evdev = "0.12"
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+x11rb = { version = "0.13", features = ["xinput"] }
 ksni = { version = "0.3.9", default-features = false, features = ["blocking", "async-io"] }
 
 [target.'cfg(windows)'.dependencies]

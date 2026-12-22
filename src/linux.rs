@@ -2,7 +2,7 @@
 //! Exiled Exchange 2 does it), uinput for the copy shortcut, a socket for the global shortcut.
 
 use crate::core::{lock, panel_scale, serve_ui, Core, Services, Shell, Ui, NO_ITEM, PANEL_H, PANEL_W};
-use crate::{clipboard, config, input, parser};
+use crate::{clipboard, config, hotkey, input, keys, parser};
 use gtk::prelude::*;
 use gtk_layer_shell::LayerShell;
 use serde_json::{json, Value};
@@ -76,6 +76,21 @@ pub fn warm_up() -> Result<(), String> {
     Ok(())
 }
 
+/// Can the copy shortcut be sent to the game? (status list)
+pub fn input_state() -> (bool, String) {
+    if lock(&KEYBOARD).is_some() {
+        (true, "virtual keyboard ready".into())
+    } else {
+        (false, "the virtual keyboard is not available (/dev/uinput), so the item text cannot be copied".into())
+    }
+}
+
+/// Desktop and display path, without anything personal (diagnostics)
+pub fn describe() -> String {
+    let var = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "unknown".into());
+    format!("Linux, desktop {}, {} session, panel {}", var("XDG_CURRENT_DESKTOP"), var("XDG_SESSION_TYPE"), if X11.load(SeqCst) { "through X11/XWayland" } else { "as a Wayland layer" })
+}
+
 pub fn before_restart() {
     let _ = std::fs::remove_file(socket_path());
 }
@@ -136,7 +151,7 @@ impl ksni::Tray for Tray {
         "Exile Lens".into()
     }
     fn tool_tip(&self) -> ksni::ToolTip {
-        ksni::ToolTip { title: "Exile Lens".into(), description: "Hover an item in Path of Exile 2 and press Alt+E".into(), ..Default::default() }
+        ksni::ToolTip { title: "Exile Lens".into(), description: format!("Hover an item in Path of Exile 2 and press {}", crate::core::hotkey_label()), ..Default::default() }
     }
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         // a brass diamond on dark, drawn here so no image file has to ship
@@ -246,6 +261,9 @@ struct GtkShell {
     content: f64,
     region_for: (f64, f64),
     drag: Option<(i32, i32, i32, i32)>,
+    hotkeys: hotkey::Hotkeys,
+    /// the panel holds the keyboard for one of its text fields (X11 mode)
+    typing: bool,
 }
 
 impl Shell for GtkShell {
@@ -257,11 +275,14 @@ impl Shell for GtkShell {
             place_x11(&self.win, &lock(&self.settings));
         }
         gtk::prelude::WidgetExt::show_all(&self.win);
+        self.hotkeys.watch_esc(true);
         if self.shown_at.get().is_none() {
             self.shown_at.set(Some(Instant::now()));
         }
     }
     fn hide(&mut self) {
+        self.keyboard(false);
+        self.hotkeys.watch_esc(false);
         self.win.hide();
         if !self.drawn.load(SeqCst) {
             self.shown_at.set(None);
@@ -294,12 +315,37 @@ impl Shell for GtkShell {
             self.drag = Some((x, y, wx, wy));
         }
     }
+    fn set_hotkey(&mut self, combo: &keys::Combo) -> Result<String, String> {
+        self.hotkeys.set(combo)
+    }
+    fn keyboard(&mut self, on: bool) {
+        // layer-shell mode: the compositor hands the keyboard over on a click by itself
+        if !self.x11 || on == self.typing {
+            return;
+        }
+        let Some(seat) = self.win.display().default_seat() else { return };
+        if on {
+            // while a field of the panel is typed in, the keys go to the panel and not to the game
+            let Some(gw) = self.win.window() else { return };
+            if let Some(child) = self.win.child() {
+                child.grab_focus();
+            }
+            self.typing = seat.grab(&gw, gtk::gdk::SeatCapabilities::KEYBOARD, true, None, None, None) == gtk::gdk::GrabStatus::Success;
+        } else {
+            seat.ungrab();
+            // at once, not with the next redraw: keys must reach the game again right now
+            self.win.display().flush();
+            self.typing = false;
+        }
+    }
     fn read_clip(&mut self, reply: mpsc::Sender<Option<String>>) {
         gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).request_text(move |_, t| {
             let _ = reply.send(t.map(|s| s.to_string()));
         });
     }
     fn quit(&mut self) {
+        self.keyboard(false);
+        self.hotkeys.release();
         gtk::main_quit();
     }
 }
@@ -424,7 +470,7 @@ fn run(first_cmd: Option<String>, x11: bool, restarted: bool) {
         }
     }
     if std::env::var_os("EXILE_LENS_QUIET").is_none() && !restarted {
-        notify("Exile Lens is running", "Hover an item and press Alt+E. Quit from the tray icon.");
+        notify("Exile Lens is running", &format!("Hover an item and press {}. Quit from the tray icon.", crate::core::hotkey_label()));
     }
 
     // ---- command socket (the global shortcut runs `exile-lens --price-check`) ----
@@ -452,8 +498,17 @@ fn run(first_cmd: Option<String>, x11: bool, restarted: bool) {
     }
 
     let shown_at: Rc<Cell<Option<Instant>>> = Default::default();
-    let mut shell = GtkShell { win: window.clone(), webview, settings: settings.clone(), x11, drawn: drawn.clone(), shown_at: shown_at.clone(), content: 0.0, region_for: (0.0, 0.0), drag: None };
+    let mut shell = GtkShell { win: window.clone(), webview, settings: settings.clone(), x11, drawn: drawn.clone(), shown_at: shown_at.clone(), content: 0.0, region_for: (0.0, 0.0), drag: None, hotkeys: hotkey::Hotkeys::new(tx.clone()), typing: false };
     let mut core = Core::new(sv.clone());
+    core.apply_hotkey(&mut shell);
+    // asked to end (logout, kill): give the key back before leaving
+    for sig in [2, 15] {
+        let tx = tx.clone();
+        glib::source::unix_signal_add_local(sig, move || {
+            let _ = tx.send(Ui::Command(json!({"cmd": "shutdown"}).to_string()));
+            glib::ControlFlow::Continue
+        });
+    }
     let forced = std::env::var_os("EXILE_LENS_BACKEND").is_some();
     // a result handed over by the previous instance after a display fallback
     let restore_path = socket_path().with_file_name("exile-lens-restore.json");

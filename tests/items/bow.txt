@@ -1,0 +1,29 @@
+Item Class: Bows
+Rarity: Rare
+Doom Thirst
+Recurve Bow
+--------
+Quality: +20% (augmented)
+Physical Damage: 137-256 (augmented)
+Lightning Damage: 6-112 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.32 (augmented)
+--------
+Requires: Level 65, 131 Dex
+--------
+Sockets: S S
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Merciless" (Tier: 3) — Damage, Physical, Attack }
+155(135-154)% increased Physical Damage
+{ Prefix Modifier "Tempered" (Tier: 4) — Damage, Physical, Attack }
+Adds 21(16-24) to 38(28-42) Physical Damage
+{ Prefix Modifier "Arcing" (Tier: 5) — Damage, Elemental, Lightning, Attack }
+Adds 6(4-7) to 112(98-131) Lightning Damage
+{ Suffix Modifier "of Mastery" (Tier: 4) — Attack, Speed }
+10(8-10)% increased Attack Speed
+{ Suffix Modifier "of the Sniper" (Tier: 2) — Gem }
++3 to Level of all Projectile Skills
+{ Suffix Modifier "of Ire" (Tier: 3) — Damage, Critical }
++22(20-24)% to Critical Damage Bonus

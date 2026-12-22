@@ -50,8 +50,49 @@ pub struct ModLine {
     pub roll_pct: Option<f64>,
 }
 
+/// What the item's own property block says: damage, attack speed and defences.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(default)]
+pub struct Props {
+    /// average hit: physical, elemental (fire, cold, lightning) and chaos
+    pub phys: f64,
+    pub ele: f64,
+    pub chaos: f64,
+    pub aps: f64,
+    pub armour: f64,
+    pub evasion: f64,
+    pub es: f64,
+    pub spirit: f64,
+    pub block: f64,
+}
+
+impl Props {
+    pub fn pdps(&self) -> f64 {
+        self.phys * self.aps
+    }
+    pub fn edps(&self) -> f64 {
+        self.ele * self.aps
+    }
+    pub fn dps(&self) -> f64 {
+        (self.phys + self.ele + self.chaos) * self.aps
+    }
+}
+
+/// "61-123 (augmented), 5-90" -> sum of the averages of every "a-b" pair
+fn damage_avg(v: &str) -> f64 {
+    static PAIR: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| regex::Regex::new(r"(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)").unwrap());
+    PAIR.captures_iter(v).map(|c| (c[1].parse::<f64>().unwrap_or(0.0) + c[2].parse::<f64>().unwrap_or(0.0)) / 2.0).sum()
+}
+
+fn first_num(v: &str) -> f64 {
+    let n: String = v.trim().chars().skip_while(|c| !c.is_ascii_digit()).take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    n.parse().unwrap_or(0.0)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Item {
+    #[serde(default)]
+    pub props: Props,
     pub item_class: String,
     pub rarity: String,
     pub name: String,
@@ -124,6 +165,32 @@ pub fn parse(text: &str) -> Option<Item> {
             }
             if let Some(v) = l.strip_prefix("Quality:") {
                 item.quality = first_int(v);
+                continue;
+            }
+            // the property block of weapons and armour
+            let mut prop = true;
+            if let Some(v) = l.strip_prefix("Physical Damage:") {
+                item.props.phys = damage_avg(v);
+            } else if let Some(v) = ["Fire Damage:", "Cold Damage:", "Lightning Damage:", "Elemental Damage:"].iter().find_map(|p| l.strip_prefix(p)) {
+                item.props.ele += damage_avg(v);
+            } else if let Some(v) = l.strip_prefix("Chaos Damage:") {
+                item.props.chaos = damage_avg(v);
+            } else if let Some(v) = l.strip_prefix("Attacks per Second:") {
+                item.props.aps = first_num(v);
+            } else if let Some(v) = l.strip_prefix("Armour:") {
+                item.props.armour = first_num(v);
+            } else if let Some(v) = l.strip_prefix("Evasion Rating:") {
+                item.props.evasion = first_num(v);
+            } else if let Some(v) = l.strip_prefix("Energy Shield:") {
+                item.props.es = first_num(v);
+            } else if let Some(v) = l.strip_prefix("Spirit:") {
+                item.props.spirit = first_num(v);
+            } else if let Some(v) = l.strip_prefix("Block chance:") {
+                item.props.block = first_num(v);
+            } else {
+                prop = false;
+            }
+            if prop {
                 continue;
             }
             if let Some(v) = l.strip_prefix("Stack Size:") {
@@ -353,6 +420,18 @@ mod tests {
     }
 
     /// Whatever lands on the clipboard, the reader must never crash.
+    #[test]
+    fn weapon_and_armour_properties() {
+        let bow = "Item Class: Bows\nRarity: Rare\nDoom Thirst\nRecurve Bow\n--------\nQuality: +20% (augmented)\nPhysical Damage: 100-200 (augmented)\nLightning Damage: 10-90 (augmented)\nCold Damage: 20-30\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.50 (augmented)\n--------\nItem Level: 80\n--------\n170% increased Physical Damage\n";
+        let it = parse(bow).unwrap();
+        assert_eq!((it.props.phys, it.props.ele, it.props.aps), (150.0, 75.0, 1.5));
+        assert_eq!((it.props.pdps(), it.props.edps(), it.props.dps()), (225.0, 112.5, 337.5));
+        assert!(it.mods.iter().all(|m| !m.text.contains("Damage:") && !m.text.contains("per Second")), "{:?}", it.mods);
+        let robe = "Item Class: Body Armours\nRarity: Rare\nGale Shroud\nVile Robe\n--------\nEnergy Shield: 412 (augmented)\nEvasion Rating: 130\n--------\nItem Level: 81\n--------\n+90 to maximum Life\n";
+        let it = parse(robe).unwrap();
+        assert_eq!((it.props.es, it.props.evasion, it.props.armour), (412.0, 130.0, 0.0));
+    }
+
     #[test]
     fn garbage_never_panics() {
         let samples = [

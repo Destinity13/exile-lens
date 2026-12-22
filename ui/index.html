@@ -251,8 +251,55 @@ nav .cog { flex: 0 0 30px; font-family: "Fontin", serif; font-size: 16px; }
 .form select { -webkit-appearance: none; appearance: none; }
 .form input[type=text], .form input[type=password], .form select { background: #0b0907; border: 1px solid var(--seam); color: var(--vellum); font: 13.5px "Fontin", serif; padding: 4px 8px; width: 190px; }
 .form input::placeholder { color: var(--ash2); }
-.form input[type=range] { width: 190px; accent-color: var(--brass); }
-.form input[type=checkbox] { accent-color: var(--brass); width: 16px; height: 16px; }
+/* sliders and switches drawn here, so they look the same on every system and their state is plain */
+.form input[type=range] { -webkit-appearance: none; appearance: none; width: 190px; height: 20px; background: transparent; margin: 0; cursor: pointer; }
+.form input[type=range]::-webkit-slider-runnable-track { height: 4px; background: #2e241a; border: 1px solid #000; }
+.form input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 18px; margin-top: -8px; background: var(--brass); border: 1px solid #000; }
+.form input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin: 0; border: 1px solid var(--seam); background: #0b0907; cursor: pointer; display: grid; place-items: center; }
+.form input[type=checkbox]:checked { border-color: var(--brass); background: linear-gradient(#1a140e, #0e0b08); }
+.form input[type=checkbox]:checked::after { content: "\2713"; color: var(--brass-hi); font: 14px/1 "Fontin", serif; }
+/* choices: one tap picks, no dropdowns, so a trackpad works as well as a mouse */
+.pick { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.pick button, .keys button { all: unset; cursor: pointer; font: 13px "Fontin SmallCaps", serif; color: var(--ash); padding: 4px 11px; border: 1px solid var(--seam2); background: #0b0907; text-align: center; }
+.pick button:hover, .keys button:hover { color: var(--text); border-color: var(--seam); }
+.pick button.on, .keys button.on { color: var(--brass-hi); border-color: var(--brass); background: linear-gradient(#1a140e, #0e0b08); }
+.rowset { padding: 9px 0; border-bottom: 1px solid #1d1711; font-size: 13.5px; }
+.rowset > .name { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.rowset > .pick { justify-content: flex-start; margin-top: 7px; }
+.rowset small { display: block; color: var(--ash2); font-size: 12px; margin-top: 6px; }
+.rowset .plus { color: var(--ash2); padding: 0 1px; align-self: center; }
+.keys { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; margin-top: 7px; }
+.keys button { padding: 5px 0; }
+.say-ok { color: var(--v-good); } .say-bad { color: var(--warn); }
+.status .ln { display: grid; grid-template-columns: 14px 116px 1fr; gap: 8px; padding: 4px 0; font-size: 13px; color: var(--ash); }
+.status .ln b { font-weight: normal; color: var(--text); }
+.status .ln i { font-style: normal; } .status .ln.ok i { color: var(--v-good); } .status .ln.bad i { color: var(--warn); } .status .ln.bad span { color: #e8b9a6; }
+.warnbar { padding: 8px 16px; background: #2a1510; border-bottom: 1px solid #5a2b1e; color: #e8b9a6; font-size: 13px; }
+/* large controls: trackpads and controllers */
+.big nav button { padding: 15px 0 14px; font-size: 14.5px; }
+.big nav .cog { flex-basis: 48px; font-size: 21px; }
+.big .pick button, .big .chips button { padding: 9px 15px; font-size: 14.5px; }
+.big .chips { gap: 6px; }
+.big .keys button { padding: 10px 0; font-size: 15px; }
+.big .form label, .big .rowset { padding: 13px 0; font-size: 14.5px; }
+.big .form input[type=checkbox] { width: 28px; height: 28px; }
+.big .form input[type=checkbox]:checked::after { font-size: 21px; }
+.big .form input[type=range] { height: 34px; width: 230px; }
+.big .form input[type=range]::-webkit-slider-runnable-track { height: 6px; }
+.big .form input[type=range]::-webkit-slider-thumb { width: 22px; height: 30px; margin-top: -13px; }
+.big button.lnk { padding: 7px 3px; }
+.big .search input { padding: 10px 12px; font-size: 15px; }
+.big .mk-list .row { padding-top: 9px; padding-bottom: 9px; }
+.big .st { font-size: 22px; padding: 4px 8px; }
+/* a bar at the lower edge of the panel: two wide buttons, easy to hit with a trackpad */
+.scrollers { position: fixed; left: 19px; right: 19px; bottom: 0; display: none; z-index: 5; border-top: 1px solid var(--brass); }
+.solid .scrollers { left: 1px; right: 1px; }
+.big .scrollers.need { display: flex; }
+.big.scrolls body { padding-bottom: 46px; }
+.big.scrolls.solid body { padding-bottom: 44px; }
+.scrollers button { all: unset; flex: 1; height: 44px; text-align: center; line-height: 44px; font-size: 17px; color: var(--brass-hi); background: rgba(10,8,7,.97); cursor: pointer; }
+.scrollers button + button { border-left: 1px solid var(--seam); }
+.scrollers button:hover { background: #1a140e; }
 .connect { margin: 4px 16px 14px; padding: 12px; background: var(--basalt); border: 1px solid var(--seam2); font-size: 13px; color: var(--ash); }
 .connect b { display: block; font: 15px "Fontin SmallCaps", serif; color: var(--brass-hi); font-weight: normal; margin-bottom: 4px; }
 
@@ -297,6 +344,7 @@ nav .cog { flex: 0 0 30px; font-family: "Fontin", serif; font-size: 16px; }
 </head>
 <body>
 <div class="panel" id="app"></div>
+<div class="scrollers" id="scr"><button data-scr="-1" aria-label="Scroll up">▲</button><button data-scr="1" aria-label="Scroll down">▼</button></div>
 <script>
 "use strict";
 const app = document.getElementById("app");
@@ -352,7 +400,7 @@ function ladder(m, v) {
 
 function nav() {
   const t = [["price", "Price"], ["build", "Build"], ["market", "Market"], ["char", "Character"], ["guide", "Guide"]];
-  return `<nav>${t.map(([id, n]) => `<button class="${state.tab === id ? "on" : ""}" data-tab="${id}">${n}</button>`).join("")}<button class="cog ${state.tab === "settings" ? "on" : ""}" data-tab="settings" title="Settings" aria-label="Settings">⚙</button><button class="cog grip" data-grip title="Hold and drag to move the panel" aria-label="Move panel">✥</button><button class="cog" data-act="close" title="Close" aria-label="Close">✕</button></nav>`;
+  return `<nav>${t.map(([id, n]) => `<button class="${state.tab === id ? "on" : ""}" data-tab="${id}">${n}</button>`).join("")}<button class="cog ${state.tab === "settings" ? "on" : ""}" data-tab="settings" title="Settings" aria-label="Settings">⚙</button><button class="cog grip" data-grip title="Hold and drag to move the panel" aria-label="Move panel">✥</button><button class="cog" data-act="close" title="Close" aria-label="Close">✕</button></nav>${SRC && SRC.ninja_ok === false ? `<div class="warnbar">Market prices could not be loaded (${esc(SRC.ninja_error || "no connection")}). Check your connection or firewall. <button class="lnk" data-act="sources-retry">Try again</button></div>` : ""}`;
 }
 
 function header(it) {
@@ -361,6 +409,16 @@ function header(it) {
   if (it.quality) facts.push(`Quality <b>+${it.quality}%</b>`);
   if (it.sockets) facts.push(`<b>${it.sockets}</b> socket${it.sockets > 1 ? "s" : ""}`);
   if (it.stack_size) facts.push(`Stack <b>${it.stack_size}</b>`);
+  const pr = it.props || {};
+  if (pr.aps > 0 && (pr.phys + pr.ele + pr.chaos) > 0) {
+    const r = (x) => Math.round(x);
+    if (pr.phys) facts.push(`<b>${r(pr.phys * pr.aps)}</b> pDPS`);
+    if (pr.ele) facts.push(`<b>${r(pr.ele * pr.aps)}</b> eDPS`);
+    if ((pr.phys > 0) + (pr.ele > 0) + (pr.chaos > 0) > 1) facts.push(`<b>${r((pr.phys + pr.ele + pr.chaos) * pr.aps)}</b> DPS`);
+  }
+  if (pr.armour) facts.push(`Armour <b>${pr.armour}</b>`);
+  if (pr.evasion) facts.push(`Evasion <b>${pr.evasion}</b>`);
+  if (pr.es) facts.push(`Energy Shield <b>${pr.es}</b>`);
   if (it.corrupted) facts.push(`<span class="bad">Corrupted</span>`);
   if (it.unidentified) facts.push(`<span class="bad">Unidentified</span>`);
   const r = it.item_class && it.item_class.includes("Gem") ? "Gem" : it.rarity;
@@ -464,10 +522,10 @@ function renderPrice(d) {
     craft = `<div class="craft"><div class="t">Room to craft: ${open} open</div><p>Most likely outcomes of adding a modifier at this item level, best tier shown:</p><ul>${list}</ul></div>`;
   }
   const rated = mods.map(verdict).filter(Boolean), good = rated.filter((v) => v.cls === "top" || v.cls === "good").length;
-  const tot = (d.totals || []).length ? `<div class="missing"><b>Totals, the way buyers search</b>${d.totals.map((x) => `<div>${esc(x.text)}<span style="display:block;color:${x.effect === "up" ? "var(--v-top)" : "var(--ash)"}">${esc(x.insight)}</span></div>`).join("")}</div>` : "";
+  const tot = (d.totals || []).length ? `<div class="missing"><b>What buyers search by</b>${d.totals.map((x) => `<div>${esc(x.text)}<span style="display:block;color:${x.effect === "up" ? "var(--v-top)" : "var(--ash)"}">${esc(x.insight)}</span></div>`).join("")}</div>` : "";
   const miss = (d.missing || []).length ? `<div class="missing"><b>Why pricier offers cost more</b>${d.missing.map((x) => `<div>${esc(x.text)} <span>on ${x.count} of ${x.of} pricier offers, not on yours</span></div>`).join("")}</div>` : "";
   const modsSec = mods.length ? `<section><h2>Modifiers<small>${rated.length ? `${good} of ${rated.length} rolled well` : ""}</small></h2>${rows}${tot}${miss}${craft}</section>` : "";
-  const ls = (d.listings || []).slice(0, 10).map((l) => `<tr class="${l.kept ? "" : "out"}"><td class="p">${raw(l.amount, l.currency)}</td><td class="age">${ago(l.age_hours)}</td><td class="who">${esc(l.account.replace(/#\d+$/, ""))}</td><td class="flag">${l.kept ? `<span style="color:var(--ash2)">${esc(l.fit || "")}</span>` : esc(l.reason)}</td></tr>`).join("");
+  const ls = (d.listings || []).slice(0, 10).map((l) => `<tr class="${l.kept ? "" : "out"}"><td class="p">${raw(l.amount, l.currency)}</td><td class="age">${ago(l.age_hours)}</td><td class="who">${esc(l.account.replace(/#\d+$/, ""))}</td><td class="flag">${l.kept ? `<span style="color:var(--ash2)">${l.instant ? "" : "in person, "}${esc(l.fit || "")}</span>` : esc(l.reason)}</td></tr>`).join("");
   const filtered = (d.listings || []).filter((l) => !l.kept).length;
   const lsSec = ls ? `<section><h2>Current offers<small>${d.total ? `${d.total} online, ` : ""}${filtered ? `${filtered} ignored` : "cheapest first"}</small></h2><table>${ls}</table></section>` : "";
   const hl = highlights(d); state.glow = hl.map((x) => x[0]);
@@ -478,7 +536,7 @@ let FOOT = { league: "", div: 0 };
 function foot(d) {
   if (d && d.league) FOOT.league = d.league; if (d && d.div_in_ex) FOOT.div = d.div_in_ex;
   d = { league: FOOT.league, div_in_ex: FOOT.div };
-  return `<footer><span>League <b>${esc(d && d.league || "–")}</b></span><span>1 ${ico("divine")} = <b>${d && d.div_in_ex ? raw(Math.round(d.div_in_ex), "exalted") : "?"}</b></span><span>Alt+E or ✕ closes</span></footer>${ABOUT.update && (ABOUT.update.status === "ready" || ABOUT.update.status === "available") && state.tab !== "settings" ? `<div class="legal" style="color:var(--brass)">${updateLine()}</div>` : ""}
+  return `<footer><span>League <b>${esc(d && d.league || "–")}</b></span><span>1 ${ico("divine")} = <b>${d && d.div_in_ex ? raw(Math.round(d.div_in_ex), "exalted") : "?"}</b></span><span>${HK.error && !HK.how ? "Key not active, see settings" : `${esc(HK.label)} or ✕ closes`}</span></footer>${ABOUT.update && (ABOUT.update.status === "ready" || ABOUT.update.status === "available") && state.tab !== "settings" ? `<div class="legal" style="color:var(--brass)">${updateLine()}</div>` : ""}
   <div class="legal">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div>`;
 }
 function msg(t, p, err) { return `<div class="msg${err ? " err" : ""}"><div class="t">${esc(t)}</div>${p ? `<p>${esc(p)}</p>` : ""}${err ? "" : '<div class="seek"></div>'}</div>`; }
@@ -540,9 +598,9 @@ function welcome() {
   const b = BUILD && BUILD.build;
   const step = (n, t, p) => `<div class="wstep"><span class="wn"><i>${n}</i></span><div><b>${t}</b>${p}</div></div>`;
   return `<section class="welcome"><div class="wt">Exile Lens is running</div><div class="ws">It waits in the background until you press the hotkey.</div>
-    ${step("1", "Hover an item, press Alt+E", "Price first, then every modifier with its tier and what the market says about it.")}
+    ${step("1", `Hover an item, press ${esc(HK.label)}`, "Price first, then every modifier with its tier and what the market says about it.")}
     ${step("2", b ? `Your build: ${esc(b.ascendancy || b.class)}` : "Load your build", b ? "Items that fit it light up pink, with a comparison to what you wear." : `Copy a Path of Building code and use the <button class="lnk" data-tab="build">Build tab</button>. Items that fit light up pink.`)}
-    ${step("3", "Close and move", "Alt+E over nothing or ✕ closes. Hold ✥ to drag the panel anywhere.")}
+    ${step("3", "Close and move", `Esc, ${esc(HK.label)} over nothing or ✕ closes. Hold ✥ to drag the panel anywhere.`)}
     ${step("4", "Quit", "Right-click the brass diamond in the taskbar tray and choose Quit Exile Lens.")}</section>`;
 }
 
@@ -566,7 +624,7 @@ function buildSec(d) {
 function renderBuild() {
   const b = BUILD && BUILD.build, worn = (BUILD && BUILD.worn) || {};
   const note = BUILDMSG ? `<div class="bnote ${BUILDMSG.ok ? "ok" : "err"}">${esc(BUILDMSG.text)}</div>` : "";
-  const how = `<div class="connect"><b>Load your build</b>Copy the Path of Building code of your build (Mobalytics, poe.ninja, Maxroll and most build guides have a "Copy PoB" button, or copy a pobb.in or poe.ninja/pob link), then click the button. Exile Lens then shows on every Alt+E which rolls your build wants and whether the item beats what you wear.</div>`;
+  const how = `<div class="connect"><b>Load your build</b>Copy the Path of Building code of your build (Mobalytics, poe.ninja, Maxroll and most build guides have a "Copy PoB" button, or copy a pobb.in or poe.ninja/pob link), then click the button. Exile Lens then shows on every ${esc(HK.label)} which rolls your build wants and whether the item beats what you wear.</div>`;
   if (!b) return nav() + `<section><h2>Your build<small>none loaded</small></h2>${how}<div class="acts"><button data-act="build-import" class="pk">Import build from clipboard</button></div>${note}</section>` + foot(state.data);
   const order = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt", "Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"];
   const items = [...b.items].sort((x, y) => (order.indexOf(x.slot) + 99) % 99 - (order.indexOf(y.slot) + 99) % 99);
@@ -576,7 +634,7 @@ function renderBuild() {
   return nav() + `<section><h2>Your build<small>level ${b.level || "?"}</small></h2>
     <div style="font:20px 'Fontin SmallCaps',serif;color:var(--vellum)">${esc(b.ascendancy || b.class)}${b.main_skill ? ` <span style="color:var(--ash);font-size:15px">${esc(b.main_skill)}</span>` : ""}</div>${note}
     <div class="acts"><button data-act="build-import">Import another build</button><button data-act="build-clear">Remove build</button></div></section>
-    <section><h2>Target gear<small>from the build</small></h2>${rows}<div class="alt" style="color:var(--ash2);font-size:12px;margin-top:8px">Check an item you wear with Alt+E and click "I wear this": later checks compare against it.</div></section>` + foot(state.data);
+    <section><h2>Target gear<small>from the build</small></h2>${rows}<div class="alt" style="color:var(--ash2);font-size:12px;margin-top:8px">Check an item you wear with ${esc(HK.label)} and click "I wear this": later checks compare against it.</div></section>` + foot(state.data);
 }
 
 /* A short, quiet sound for special items, made here (no sound files). One per kind. */
@@ -750,6 +808,30 @@ function renderStash() {
 
 /* ---------------- settings ---------------- */
 let SET = null, CUR_LEAGUE = "", ABOUT = { version: "", update: { status: "idle" } };
+let HK = { label: "Alt+E", how: "", error: null }, SRC = null, LEAGUES = [], KEYPICK = false, KEYDRAFT = null, KEYMSG = "";
+function keyParts(s) {
+  const p = String(s || "Alt+E").split("+").map((x) => x.trim()).filter(Boolean), k = (p.pop() || "E").toUpperCase(), has = (m) => p.some((x) => x.toLowerCase() === m);
+  return { ctrl: has("ctrl"), alt: has("alt"), shift: has("shift"), meta: has("super") || has("meta"), key: k };
+}
+function keyText(c) { return [c.ctrl && "Ctrl", c.alt && "Alt", c.shift && "Shift", c.meta && "Super", c.key].filter(Boolean).join("+"); }
+function keyValid(c) { return /^F\d+$/.test(c.key) || c.ctrl || c.alt || c.meta; }
+function setKey(c) {
+  if (!keyValid(c)) { KEYDRAFT = c; KEYMSG = "A letter or number needs Ctrl or Alt with it, otherwise it would fire while you type."; render(); return; }
+  KEYDRAFT = null; KEYMSG = ""; SET.hotkey = keyText(c); HK = { label: SET.hotkey, how: HK.how, error: null }; send({ cmd: "settings-set", s: SET }); render();
+}
+function pick(key, opts, cur) { return `<div class="pick">${opts.map(([v, t]) => `<button class="${cur === v ? "on" : ""}" data-pick="${key}" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>`; }
+function hotkeyRow(s) {
+  const c = KEYDRAFT || keyParts(s.hotkey), mod = (id, t) => `<button class="${c[id] ? "on" : ""}" data-mod="${id}">${t}</button>`;
+  const row = (keys) => keys.map((k) => `<button class="${c.key === k ? "on" : ""}" data-key="${k}">${k}</button>`).join("");
+  const grid = !KEYPICK ? "" : `<div class="keys">${row("ABCDEFGHIJKLM".split(""))}${row("NOPQRSTUVWXYZ".split(""))}${row("1234567890".split(""))}<span></span><span></span><span></span>${row(Array.from({ length: 12 }, (_, i) => "F" + (i + 1)))}</div>`;
+  const say = KEYMSG ? `<small class="say-bad">${esc(KEYMSG)}</small>` : HK.error && !HK.how ? `<small class="say-bad">${esc(HK.error)}</small>` : `<small><span class="say-ok">${esc(HK.label)} is active.</span> ${HK.error ? esc(HK.error) + " " : ""}Hover an item and press it. On a Steam Controller or Steam Deck, bind this combination to a back grip in Steam Input.</small>`;
+  return `<div class="rowset"><div class="name"><span>Price check key</span><div class="pick">${mod("ctrl", "Ctrl")}${mod("alt", "Alt")}${mod("shift", "Shift")}<span class="plus">+</span><button class="on" data-act="keypick" title="Choose the key">${esc(c.key)} ${KEYPICK ? "▴" : "▾"}</button></div></div>${grid}${say}</div>`;
+}
+function statusBlock() {
+  if (!SRC) return "";
+  return `<section class="status"><h2>Status<small>what works right now</small></h2>${SRC.lines.map((l) => `<div class="ln ${l.ok ? "ok" : "bad"}"><i>${l.ok ? "✓" : "!"}</i><b>${esc(l.label)}</b><span>${esc(l.text)}</span></div>`).join("")}
+    <div style="margin-top:8px;font-size:12.5px;color:var(--ash2)">Something not working? <button class="lnk" data-copy="${esc(SRC.text)}">Copy diagnostics</button> and paste them into your report. They contain no names, paths or keys.</div></section>`;
+}
 function updateLine() {
   const u = ABOUT.update || {}, v = esc(u.latest || "");
   if (u.status === "ready") return `Version ${v} is installed and starts when you close the panel. <button class="lnk" data-act="restart">Restart now</button>`;
@@ -764,22 +846,26 @@ function renderSettings() {
   if (!SET) { send({ cmd: "settings-get" }); return nav() + msg("Loading settings", "") + foot(null); }
   const s = SET;
   return nav() + `<section><h2>Settings<small>saved instantly</small></h2></section><div class="form">
-    <label>League<input type="text" data-set="league" value="${esc(s.league)}" placeholder="${esc(CUR_LEAGUE || "newest league")}"><small>Leave empty to follow the current challenge league${CUR_LEAGUE ? ` (now ${esc(CUR_LEAGUE)})` : ""}.</small></label>
-    <label>Panel side<select data-set="side"><option value="right" ${s.side !== "left" ? "selected" : ""}>Right</option><option value="left" ${s.side === "left" ? "selected" : ""}>Left</option></select></label>
+    ${hotkeyRow(s)}
+    <div class="rowset"><div class="name"><span>League</span></div>${pick("league", [["", "Newest league"], ...Array.from(new Set([...LEAGUES, s.league].filter(Boolean))).map((l) => [l, l])], s.league || "")}<small>${s.league ? "Prices come from this league until you change it." : `Follows the current challenge league${CUR_LEAGUE ? `, now ${esc(CUR_LEAGUE)}` : ""}.`}</small></div>
+    <div class="rowset"><div class="name"><span>Panel side</span>${pick("side", [["left", "Left"], ["right", "Right"]], s.side === "left" ? "left" : "right")}</div></div>
+    <label>Large controls<input type="checkbox" data-set="large_ui" ${s.large_ui ? "checked" : ""}><small>For trackpads and controllers: bigger buttons and scroll buttons. Dragging the panel content scrolls it either way.</small></label>
     <label>Panel size <span style="color:var(--ash)">${Math.round((s.scale || 1) * 100)} %</span><input type="range" min="0.7" max="2.2" step="0.05" data-set="scale" value="${s.scale || 1}"><small>Makes the whole panel and its text larger or smaller.</small></label>
     <label>Distance from that edge <span style="color:var(--ash)">${s.edge_margin} px</span><input type="range" min="0" max="2400" step="10" data-set="edge_margin" value="${s.edge_margin}"><small>Keeps the panel clear of your inventory.</small></label>
     <label>Distance from the top <span style="color:var(--ash)">${s.top_margin} px</span><input type="range" min="0" max="900" step="10" data-set="top_margin" value="${s.top_margin}"></label>
-    <label>Live trade search<input type="checkbox" data-set="live_trade" ${s.live_trade !== false ? "checked" : ""}><small>Prices rares from live listings, like other price tools. Searches only when you press Alt+E. Turn off to use only poe.ninja and the trade site link.</small></label>
+    <div class="rowset"><div class="name"><span>Offers used for prices</span>${pick("offers", [["instant", "Instant buyout"], ["online", "In person"]], s.offers === "online" ? "online" : "instant")}</div><small>Instant buyout offers can be bought at once, so their prices are real. In person offers are often bait or outdated.</small></div>
+    <label>Live trade search<input type="checkbox" data-set="live_trade" ${s.live_trade !== false ? "checked" : ""}><small>Prices rares from live listings, like other price tools. Searches only when you press the price check key. Turn off to use only poe.ninja and the trade site link.</small></label>
     <label>Close when the mouse leaves<input type="checkbox" data-set="hide_on_leave" ${s.hide_on_leave ? "checked" : ""}></label>
     <label>Read tiers and roll ranges<input type="checkbox" data-set="advanced_copy" ${s.advanced_copy ? "checked" : ""}><small>Copies with Ctrl+Alt+C so every modifier shows its tier. Recommended.</small></label>
     
     <label>Sound for special items <span style="color:var(--ash)">${Math.round((s.sound ?? 0.4) * 100)} %</span><input type="range" min="0" max="1" step="0.05" data-set="sound" value="${s.sound ?? 0.4}"><small>A short tone for valuable items, top rolls and crafting bases. 0 turns it off.</small></label>
     <label>Update automatically<input type="checkbox" data-set="auto_update" ${s.auto_update !== false ? "checked" : ""}><small>Version ${esc(ABOUT.version || "?")}. ${updateLine()}</small></label>
-    </div><div class="connect"><b>Hotkey</b>Alt+E over an item checks its price. Press it with nothing under the cursor, or click ✕, to close the panel. Hold ✥ to drag the panel where you want it.</div>` + foot(state.data);
+    </div>${statusBlock()}<div class="connect"><b>Good to know</b>Esc, ${esc(HK.label)} with nothing under the pointer, or ✕ closes the panel. Hold ✥ to drag it where you want it. Click a search field to type in it, and Esc or Enter gives the keyboard back to the game.</div>` + foot(state.data);
 }
 function setField(el) {
   const k = el.dataset.set; let v = el.type === "checkbox" ? el.checked : el.type === "range" ? +el.value : el.value;
   SET[k] = v; send({ cmd: "settings-set", s: SET });
+  if (k === "large_ui") window.el.big(v);
   if (el.type === "range") { const sp = el.parentElement.querySelector("span"); if (sp) sp.textContent = k === "scale" || k === "sound" ? `${Math.round(v * 100)} %` : `${v} px`; if (k === "sound") chime("value"); } else render();
 }
 
@@ -808,6 +894,11 @@ app.addEventListener("click", (ev) => {
   const cp = ev.target.closest("[data-copy]"); if (cp) { send({ cmd: "copy", text: cp.dataset.copy }); cp.classList.add("ok"); cp.textContent = "Copied"; return; }
   const rc = ev.target.closest("[data-recent]"); if (rc) { const r = RECENT[+rc.dataset.recent]; if (r) { state.data = r.d; state.tab = "price"; render(); } return; }
   const cat = ev.target.closest("[data-cat]"); if (cat) { MK.cat = cat.dataset.cat; render(); return; }
+  const pk = ev.target.closest("[data-pick]"); if (pk && SET) { ev.preventDefault(); SET[pk.dataset.pick] = pk.dataset.v; send({ cmd: "settings-set", s: SET }); if (pk.dataset.pick === "league") send({ cmd: "settings-get" }); render(); return; }
+  const md = ev.target.closest("[data-mod]"); if (md && SET) { const c = KEYDRAFT || keyParts(SET.hotkey); c[md.dataset.mod] = !c[md.dataset.mod]; setKey(c); return; }
+  const ky = ev.target.closest("[data-key]"); if (ky && SET) { const c = KEYDRAFT || keyParts(SET.hotkey); c.key = ky.dataset.key; KEYPICK = false; setKey(c); return; }
+  if (ev.target.closest("[data-act=keypick]")) { KEYPICK = !KEYPICK; render(); return; }
+  if (ev.target.closest("[data-act=sources-retry]")) { send({ cmd: "sources-retry" }); ev.target.textContent = "Trying\u2026"; return; }
   if (ev.target.closest("input")) return;
   const row = ev.target.closest("[data-row]"); if (row) { MK.open = MK.open === row.dataset.row ? null : row.dataset.row; if (MK.open) send({ cmd: "history", name: MK.open }); state.focusSearch = false; render(); return; }
   if (ev.target.closest("[data-act=close]")) { send({ cmd: "hide", force: true }); return; }
@@ -826,7 +917,38 @@ app.addEventListener("click", (ev) => {
   if (a === "build-clear") { BUILDMSG = null; send({ cmd: "build-clear" }); }
   if (a === "restart") send({ cmd: "restart", force: true });
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") send({ cmd: "hide", force: true }); });
+// ---- typing: a text field of the panel borrows the keyboard from the game while it has the focus ----
+let kbOn = false, kbTimer = 0;
+function typingField() { const a = document.activeElement; return a && a.matches && a.matches("input[type=text],input[type=number],input[type=password],input:not([type]),textarea") ? a : null; }
+function syncKb() {
+  const on = !!typingField();
+  if (on !== kbOn) { kbOn = on; send({ cmd: "keyboard", on }); }
+  clearTimeout(kbTimer);
+  // nobody typed for half a minute: the game gets its keyboard back
+  if (on) kbTimer = setTimeout(endTyping, 30000);
+}
+function endTyping() { const a = typingField(); if (a) { state.focusSearch = false; a.blur(); } syncKb(); }
+document.addEventListener("focusin", syncKb);
+document.addEventListener("focusout", () => setTimeout(syncKb, 0));
+document.documentElement.addEventListener("mouseleave", endTyping);
+document.addEventListener("keydown", (e) => {
+  if (typingField()) { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); endTyping(); } else syncKb(); return; }
+  if (e.key === "Escape") send({ cmd: "hide", force: true });
+});
+// ---- scrolling without a wheel: drag the content, or use the scroll buttons (large controls) ----
+let dragScroll = null;
+const scroller = () => document.scrollingElement || document.documentElement;
+document.addEventListener("mousedown", (e) => { if (e.button === 0 && !e.target.closest("input,select,textarea,[data-grip],.scrollers")) dragScroll = { y: e.screenY, top: scroller().scrollTop, moved: false }; });
+document.addEventListener("mousemove", (e) => {
+  if (!dragScroll) return;
+  if (!(e.buttons & 1)) { dragScroll = null; return; }
+  const dy = (e.screenY - dragScroll.y) / (parseFloat(document.documentElement.style.zoom) || 1);
+  if (!dragScroll.moved && Math.abs(dy) < 9) return;
+  dragScroll.moved = true; scroller().scrollTop = dragScroll.top - dy;
+});
+// a drag that scrolled is not a click on whatever was under the pointer
+document.addEventListener("click", (e) => { const was = dragScroll && dragScroll.moved; dragScroll = null; if (was) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.getElementById("scr").addEventListener("click", (e) => { const b = e.target.closest("[data-scr]"); if (b) scroller().scrollBy({ top: +b.dataset.scr * scroller().clientHeight * 0.75, behavior: "smooth" }); });
 let inside = false;
 app.addEventListener("mouseenter", () => (inside = true));
 app.addEventListener("mousedown", (ev) => { if (ev.button === 0 && ev.target.closest("[data-grip]")) { ev.preventDefault(); send({ cmd: "drag-start" }); } });
@@ -860,15 +982,24 @@ function reportSize() {
   if (b.right <= 0) return;
   const r = Math.round(((b.bottom + (SOLID ? 0 : 26)) / (b.right + (SOLID ? 0 : 18))) * 1000) / 1000;
   if (r !== sentH) { sentH = r; send({ cmd: "size", r }); }
+  const se = scroller(), need = se.scrollHeight - (document.documentElement.classList.contains("scrolls") ? 46 : 0) > se.clientHeight + 8;
+  document.getElementById("scr").classList.toggle("need", need); document.documentElement.classList.toggle("scrolls", need);
 }
-new MutationObserver(() => { deLig(app); requestAnimationFrame(reportSize); }).observe(app, { childList: true, subtree: true });
+new MutationObserver(() => { deLig(app); requestAnimationFrame(() => { reportSize(); syncKb(); }); }).observe(app, { childList: true, subtree: true });
 
 window.el = {
   icons(m) { Object.assign(ICONS, m || {}); },
   history(name, series) { HIST[name] = series; if (state.tab === "market") render(); },
   market(m) { if (!m.list.length) setTimeout(() => { MK.list = null; if (state.tab === "market") render(); }, 300000); MK.list = m.list; MK.div = m.div; MK.league = m.league; if (state.tab === "market") render(); },
   charState(c) { CH = c; if (state.tab === "char" || state.tab === "guide") render(); },
-  settings(s, cur) { SET = s; if (cur != null) CUR_LEAGUE = cur; if (state.tab === "settings") render(); },
+  settings(s, cur, leagues) { SET = s; if (cur != null) CUR_LEAGUE = cur; if (leagues && leagues.length) LEAGUES = leagues; this.big(s.large_ui); if (state.tab === "settings") render(); },
+  hotkey(h) { const was = HK.label + HK.error; HK = h; if (was !== h.label + h.error && (state.tab === "settings" || !state.data)) render(); const f = app.querySelector("footer > span:last-child"); if (f && h.error && !h.how) f.textContent = "Key not active, see settings"; },
+  sources(s) {
+    const was = SRC && SRC.ninja_ok, foot0 = FOOT.league + FOOT.div; SRC = s;
+    if (s.league && !FOOT.league) FOOT.league = s.league; if (s.div_in_ex && !FOOT.div) FOOT.div = s.div_in_ex;
+    if (state.tab === "settings" || was !== s.ninja_ok || (!state.data && state.tab === "price" && foot0 !== FOOT.league + FOOT.div)) render();
+  },
+  big(on) { document.documentElement.classList.toggle("big", !!on); requestAnimationFrame(reportSize); },
   weight(w) {
     const d = state.data; if (!d || !d.mods) return;
     const m = d.mods.find((x) => x.text === w.text);
@@ -888,7 +1019,7 @@ window.el = {
   buildState(o, m) { BUILD = o; if (m) BUILDMSG = m; if (state.tab === "build") render(); },
   refit(f) { if (state.data) { state.data.build = f; if (state.tab === "price") { render(); const hl = highlights(state.data); applyGlow(hl.map((x) => x[0])); } } },
   about(a) { ABOUT = a; if (state.tab === "settings" || ["ready", "available"].includes(a.update && a.update.status)) render(); },
-  status(s) { const f = app.querySelector("footer span:last-child"); if (f) f.textContent = s; },
+  status(s) { const f = app.querySelector("footer > span:last-child"); if (f) f.textContent = s; },
 };
 render();
 

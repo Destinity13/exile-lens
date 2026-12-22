@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 (beta), 22 Dec 2026
+
+- **Prices from instant buyout offers.** Live prices now come from offers that can be bought at once, the way the trade site itself searches by default. In-person offers, which are often bait or outdated, are only used when nothing else exists, and are marked
+- **Weapons are compared by DPS, armour by its defences.** Physical, elemental or total DPS, armour, evasion and energy shield are read from the item and searched as such, instead of comparing the single modifiers behind them
+- When there are many comparable offers, the search asks for every stat that matters on your item. When nothing close exists, it shows offers that are at least as good and says so
+- **Your own price check key**, picked in the panel under ⚙. A new key works at once. On KDE Plasma no logging out is needed any more, and the key only exists while Exile Lens runs
+- Holding the key down gives exactly one check, on every system
+- **Esc closes the panel.** The game still gets the key
+- **Typing in search fields**: click a field and type, Esc or Enter gives the keyboard back to the game
+- **Large controls** for trackpads, Steam Controller and Steam Deck: bigger buttons, scroll buttons, and dragging the content scrolls it. No dropdowns anywhere, every choice is one click
+- League choice as a list of the current leagues
+- New status list under ⚙ that shows what works and what does not (key, copying from the game, market prices, live offers, game log), with a button that copies diagnostics without names or paths
+- A warning with a retry button when market prices could not be loaded
+- A pause ordered by the trade site is remembered across restarts, and the own limits are stricter
+- Linux installer no longer writes a KDE shortcut entry
+
 ## 0.4.2 (beta), 17 Dec 2026
 
 - Quit means quit: after "Quit Exile Lens" the Alt+E shortcut no longer starts it again on Linux. Start it from the menu (or log in again) to use it

@@ -2,7 +2,7 @@
 //! global hotkey Alt+E, SendInput for the copy shortcut and a tray icon to quit.
 
 use crate::core::{lock, panel_scale, serve_ui, Core, Services, Shell, Ui, NO_ITEM, PANEL_H, PANEL_W};
-use crate::{config, parser};
+use crate::{config, keys, parser};
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use serde_json::json;
@@ -21,10 +21,10 @@ use windows_sys::Win32::System::Console::{SetStdHandle, STD_ERROR_HANDLE};
 use windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber;
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL, VK_LBUTTON, VK_MENU,
+    GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL, VK_ESCAPE, VK_LBUTTON, VK_MENU,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetClientRect, GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+    GetClientRect, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, IsWindow, SetForegroundWindow, GetWindowRect, IsWindowVisible, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
     SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WS_CLIPCHILDREN, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
@@ -67,6 +67,40 @@ fn log_to_file() {
 
 pub fn warm_up() -> Result<(), String> {
     Ok(())
+}
+
+/// Can the copy shortcut be sent to the game? (status list)
+pub fn input_state() -> (bool, String) {
+    (true, "keyboard input ready".into())
+}
+
+/// System and display path, without anything personal (diagnostics)
+pub fn describe() -> String {
+    "Windows, panel as a topmost window (WebView2)".into()
+}
+
+/// The key combination in the form the Windows hotkey registration wants.
+fn to_hotkey(c: &keys::Combo) -> Option<HotKey> {
+    const LETTERS: [Code; 26] = [
+        Code::KeyA, Code::KeyB, Code::KeyC, Code::KeyD, Code::KeyE, Code::KeyF, Code::KeyG, Code::KeyH, Code::KeyI, Code::KeyJ, Code::KeyK, Code::KeyL, Code::KeyM,
+        Code::KeyN, Code::KeyO, Code::KeyP, Code::KeyQ, Code::KeyR, Code::KeyS, Code::KeyT, Code::KeyU, Code::KeyV, Code::KeyW, Code::KeyX, Code::KeyY, Code::KeyZ,
+    ];
+    const DIGITS: [Code; 10] = [Code::Digit0, Code::Digit1, Code::Digit2, Code::Digit3, Code::Digit4, Code::Digit5, Code::Digit6, Code::Digit7, Code::Digit8, Code::Digit9];
+    const F: [Code; 12] = [Code::F1, Code::F2, Code::F3, Code::F4, Code::F5, Code::F6, Code::F7, Code::F8, Code::F9, Code::F10, Code::F11, Code::F12];
+    let code = match c.f_number() {
+        Some(n) => *F.get((n as usize).checked_sub(1)?)?,
+        None => {
+            let b = *c.key.as_bytes().first()?;
+            if b.is_ascii_digit() { DIGITS[(b - b'0') as usize] } else { *LETTERS.get(b.checked_sub(b'A')? as usize)? }
+        }
+    };
+    let mut m = Modifiers::empty();
+    for (on, flag) in [(c.ctrl, Modifiers::CONTROL), (c.alt, Modifiers::ALT), (c.shift, Modifiers::SHIFT), (c.meta, Modifiers::SUPER)] {
+        if on {
+            m |= flag;
+        }
+    }
+    Some(HotKey::new(if m.is_empty() { None } else { Some(m) }, code))
 }
 
 pub fn before_restart() {}
@@ -161,6 +195,13 @@ struct WinShell {
     content: f64,
     drag: Option<(i32, i32, i32, i32)>,
     quit: bool,
+    tx: mpsc::Sender<Ui>,
+    hotkeys: Option<GlobalHotKeyManager>,
+    hotkey: Option<HotKey>,
+    /// the window that had the keyboard before a field of the panel took it
+    prev_fg: HWND,
+    typing: bool,
+    esc_down: bool,
 }
 
 fn monitor_at_cursor() -> RECT {
@@ -233,6 +274,15 @@ impl WinShell {
     }
 
     fn tick(&mut self) {
+        // Esc in the game closes the panel. The key state is only looked at while the panel is
+        // open, and the game gets the key as always.
+        if self.visible() {
+            let down = unsafe { GetAsyncKeyState(VK_ESCAPE as i32) } as u16 & 0x8000 != 0;
+            if down && !self.esc_down {
+                let _ = self.tx.send(Ui::Command(json!({"cmd": "esc"}).to_string()));
+            }
+            self.esc_down = down;
+        }
         let Some((px, py, wx, wy)) = self.drag else { return };
         let mut p = POINT { x: 0, y: 0 };
         unsafe {
@@ -271,6 +321,7 @@ impl Shell for WinShell {
         }
     }
     fn hide(&mut self) {
+        self.keyboard(false);
         unsafe {
             ShowWindow(self.hwnd, SW_HIDE);
         }
@@ -292,6 +343,37 @@ impl Shell for WinShell {
         }
         let r = self.rect();
         self.drag = Some((p.x, p.y, r.left, r.top));
+    }
+    fn set_hotkey(&mut self, c: &keys::Combo) -> Result<String, String> {
+        let Some(m) = &self.hotkeys else { return Err("Windows did not allow this program to register hotkeys".into()) };
+        let hk = to_hotkey(c).ok_or_else(|| format!("{} cannot be used as a hotkey", c.label()))?;
+        if let Some(old) = self.hotkey.take() {
+            let _ = m.unregister(old);
+        }
+        match m.register(hk) {
+            Ok(()) => {
+                self.hotkey = Some(hk);
+                Ok("Windows hotkey".into())
+            }
+            Err(_) => Err(format!("{} is already used by another program. Pick another key.", c.label())),
+        }
+    }
+    fn keyboard(&mut self, on: bool) {
+        if on == self.typing {
+            return;
+        }
+        self.typing = on;
+        unsafe {
+            if on {
+                // typing in a field of the panel: the panel takes the keyboard for that time
+                self.prev_fg = GetForegroundWindow();
+                SetForegroundWindow(self.hwnd);
+                let _ = self.webview.focus();
+            } else if !self.prev_fg.is_null() && IsWindow(self.prev_fg) != 0 {
+                // done: the game has the keyboard again
+                SetForegroundWindow(self.prev_fg);
+            }
+        }
     }
     fn read_clip(&mut self, reply: mpsc::Sender<Option<String>>) {
         let _ = reply.send(get_clipboard());
@@ -373,15 +455,14 @@ fn run() {
         }
     };
 
-    // ---- the hotkey: Alt+E, handled once per press ----
+    // ---- the hotkey: handled once per press; which key it is comes from the settings ----
     let hotkeys = GlobalHotKeyManager::new().ok();
-    let registered = hotkeys.as_ref().map_or(false, |m| m.register(HotKey::new(Some(Modifiers::ALT), Code::KeyE)).is_ok());
     {
         let tx = tx.clone();
         GlobalHotKeyEvent::set_event_handler(Some(move |e: GlobalHotKeyEvent| {
-            if e.state == HotKeyState::Pressed {
-                let _ = tx.send(Ui::Command(json!({"cmd": "price-check"}).to_string()));
-            }
+            // Windows reports press and release, so a held key is exactly one check
+            let cmd = if e.state == HotKeyState::Pressed { json!({"cmd": "price-check", "src": "key"}) } else { json!({"cmd": "key-up"}) };
+            let _ = tx.send(Ui::Command(cmd.to_string()));
         }));
     }
 
@@ -393,7 +474,7 @@ fn run() {
         &PredefinedMenuItem::separator(),
         &MenuItem::with_id("quit", "Quit Exile Lens", true, None),
     ]);
-    let _tray = TrayIconBuilder::new().with_menu(Box::new(menu)).with_tooltip("Exile Lens: Alt+E over an item").with_icon(tray_image()).build().ok();
+    let _tray = TrayIconBuilder::new().with_menu(Box::new(menu)).with_tooltip(format!("Exile Lens: {} over an item", crate::core::hotkey_label())).with_icon(tray_image()).build().ok();
     {
         let tx = tx.clone();
         MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
@@ -402,13 +483,10 @@ fn run() {
     }
 
     sv.start_background();
-    if !registered {
-        let _ = tx.send(Ui::Status("Alt+E is already used by another program. Close that program and restart Exile Lens.".into()));
-    }
     // show the panel once at the start, so it is clear that the program runs
     let _ = tx.send(Ui::Command(json!({"cmd": "show"}).to_string()));
     if std::env::var_os("EXILE_LENS_SMOKE_ITEM").is_none() {
-        notify("Exile Lens is running", "Hover an item and press Alt+E. Quit from the tray icon.");
+        notify("Exile Lens is running", &format!("Hover an item and press {}. Quit from the tray icon.", crate::core::hotkey_label()));
     }
     // automatic start test (used by the build server): rate one item from a file, then quit
     if let Some(item) = std::env::var_os("EXILE_LENS_SMOKE_ITEM") {
@@ -422,9 +500,9 @@ fn run() {
         });
     }
 
-    let mut shell = WinShell { hwnd, window, webview, settings: sv.settings.clone(), content: 0.0, drag: None, quit: false };
+    let mut shell = WinShell { hwnd, window, webview, settings: sv.settings.clone(), content: 0.0, drag: None, quit: false, tx: tx.clone(), hotkeys, hotkey: None, prev_fg: std::ptr::null_mut(), typing: false, esc_down: false };
     let mut core = Core::new(sv);
-    let _keep = hotkeys;
+    core.apply_hotkey(&mut shell);
     event_loop.run(move |event, _, control_flow| {
         match event {
             Event::UserEvent(m) => core.handle(m, &mut shell),
@@ -435,6 +513,9 @@ fn run() {
             ControlFlow::Exit
         } else if shell.drag.is_some() {
             ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(16))
+        } else if shell.visible() {
+            // open panel: look at the Esc key a few times a second
+            ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(50))
         } else {
             ControlFlow::Wait
         };

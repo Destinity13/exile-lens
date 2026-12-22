@@ -2,7 +2,7 @@
 //! handling and the price check itself. The window, the hotkey, the keys sent to the game and
 //! the clipboard live in the platform modules.
 
-use crate::{build, clientlog, config, history, icons, ninja, parser, platform, pricing, trade, updater};
+use crate::{build, clientlog, config, history, icons, keys, ninja, parser, platform, pricing, trade, updater};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::mpsc;
@@ -15,6 +15,18 @@ pub const PANEL_W: i32 = 500;
 pub const PANEL_H: i32 = 940;
 
 static CHECK_ID: AtomicU64 = AtomicU64::new(0);
+/// was the game's log file found at the start? (looked up once: on Windows the search walks drives)
+static LOG_FOUND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// why the last poe.ninja download failed (None = it worked)
+static NINJA_ERR: Mutex<Option<String>> = Mutex::new(None);
+/// the price check key: label, how it is registered, and the reason when it is not
+static HOTKEY: Mutex<(String, String, Option<String>)> = Mutex::new((String::new(), String::new(), None));
+
+/// "Alt+D": the price check key as it is set right now (for texts shown to the player)
+pub fn hotkey_label() -> String {
+    let l = lock(&HOTKEY).0.clone();
+    if l.is_empty() { keys::parse_or_default(&config::load().hotkey).label() } else { l }
+}
 
 /// Messages from worker threads / the hotkey to the UI thread
 pub enum Ui {
@@ -37,6 +49,10 @@ pub trait Shell {
     /// content height as a share of the panel width: clicks below it go to the game
     fn content_ratio(&mut self, r: f64);
     fn drag_start(&mut self);
+    /// make this the price check key; Ok = how it is registered, Err = why it is not
+    fn set_hotkey(&mut self, combo: &keys::Combo) -> Result<String, String>;
+    /// a text field of the panel wants the keyboard (true) or is done with it (false)
+    fn keyboard(&mut self, on: bool);
     fn read_clip(&mut self, reply: mpsc::Sender<Option<String>>);
     fn quit(&mut self);
 }
@@ -55,6 +71,7 @@ pub fn panel_scale(s: &config::Settings, desktop: f64) -> f64 {
 pub fn refresh_shared(ninja: &Mutex<ninja::Ninja>) {
     let mut copy = lock(ninja).clone();
     let r = copy.refresh();
+    *lock(&NINJA_ERR) = r.as_ref().err().map(|e| e.to_string());
     let uniques: usize = copy.uniques.values().map(|v| v.len()).sum();
     eprintln!("[ninja] league {:?}: {} prices, {} uniques, 1 div = {:.0} ex{}", copy.league, copy.prices.len(), uniques, copy.div_in_ex, r.err().map(|e| format!(", error: {e}")).unwrap_or_default());
     let mut n = lock(ninja);
@@ -89,6 +106,8 @@ pub fn serve_ui(path: &str) -> (Vec<u8>, &'static str) {
 pub struct Services {
     pub settings: Arc<Mutex<config::Settings>>,
     pub league: Arc<Mutex<String>>,
+    /// the trade leagues that exist right now (for the league choice in the settings)
+    pub leagues: Arc<Mutex<Vec<String>>>,
     pub ninja: Arc<Mutex<ninja::Ninja>>,
     pub trade: Arc<trade::Trade>,
     pub watch: Arc<Mutex<Vec<Value>>>,
@@ -107,8 +126,10 @@ pub struct Services {
 impl Services {
     pub fn new(tx: mpsc::Sender<Ui>) -> Self {
         let s = config::load();
+        trade::set_offers(&s.offers);
         Services {
             league: Arc::new(Mutex::new(s.league.clone())),
+            leagues: Default::default(),
             ninja: Arc::new(Mutex::new(ninja::Ninja::new(&s.league))),
             settings: Arc::new(Mutex::new(s)),
             trade: Arc::new(trade::Trade::new()),
@@ -136,23 +157,26 @@ impl Services {
             if let Err(e) = platform::warm_up() {
                 let _ = sv.tx.send(Ui::Status(e));
             }
+            let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).user_agent(trade::USER_AGENT).build();
+            let list: Vec<String> = agent
+                .get("https://poe.ninja/poe2/api/economy/leagues")
+                .call()
+                .ok()
+                .and_then(|r| r.into_json::<Value>().ok())
+                .and_then(|v| v.as_array().map(|a| a.iter().filter_map(|l| l["id"].as_str().map(String::from)).collect()))
+                .unwrap_or_default();
             if lock(&sv.league).is_empty() {
-                let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).user_agent(trade::USER_AGENT).build();
-                let pick = agent
-                    .get("https://poe.ninja/poe2/api/economy/leagues")
-                    .call()
-                    .ok()
-                    .and_then(|r| r.into_json::<Value>().ok())
-                    .and_then(|v| v.as_array().and_then(|a| a.first()).and_then(|l| l["id"].as_str().map(String::from)))
-                    .unwrap_or_else(|| {
-                        eprintln!("[ninja] league list not reachable, using Standard");
-                        "Standard".into()
-                    });
+                let pick = list.first().cloned().unwrap_or_else(|| {
+                    eprintln!("[ninja] league list not reachable, using Standard");
+                    "Standard".into()
+                });
                 *lock(&sv.league) = pick;
             }
+            *lock(&sv.leagues) = list;
             let l = lock(&sv.league).clone();
             lock(&sv.ninja).league = l;
             refresh_shared(&sv.ninja);
+            sv.send(json!({"cmd": "sources"}));
         });
         // price alerts: poe.ninja at most every 30 minutes (third-party site, not GGG)
         let sv = self.clone();
@@ -163,6 +187,7 @@ impl Services {
                 let stale = !lock(&sv.ninja).fresh();
                 if stale {
                     refresh_shared(&sv.ninja);
+                    sv.send(json!({"cmd": "sources"}));
                 }
                 let list = lock(&sv.watch).clone();
                 if list.iter().all(|w| w["target"].as_f64().is_none()) {
@@ -186,6 +211,7 @@ impl Services {
         // game log watcher (read-only)
         let sv = self.clone();
         let path = config::find_client_log(&lock(&self.settings));
+        LOG_FOUND.store(path.as_ref().map_or(false, |p| p.exists()), SeqCst);
         std::thread::spawn(move || {
             let mut log = clientlog::ClientLog::new(path);
             sv.send(json!({"cmd": "char", "s": log.state}));
@@ -209,11 +235,77 @@ pub struct Core {
     pinned: bool,
     last_check: Instant,
     debug: bool,
+    /// a text field of the panel has the keyboard
+    typing: bool,
+    typing_end: Instant,
+    presses: Presses,
+}
+
+/// One check per physical key press. A held key repeats. Where the platform reports the release
+/// (`from_key`), every press until that release is dropped. Where it does not, presses closer
+/// together than a keyboard's repeat delay count as one, and each repeat restarts that time, so
+/// holding the key never checks twice.
+#[derive(Default)]
+pub struct Presses {
+    down: bool,
+    last: Option<Instant>,
+}
+
+impl Presses {
+    pub fn accept(&mut self, from_key: bool, now: Instant) -> bool {
+        let gap = self.last.map(|l| now.saturating_duration_since(l));
+        self.last = Some(now);
+        if from_key {
+            // a lost release must not lock the key: after 3 quiet seconds it counts as up
+            if self.down && gap.map_or(false, |g| g < Duration::from_secs(3)) {
+                return false;
+            }
+            self.down = true;
+            true
+        } else {
+            gap.map_or(true, |g| g >= Duration::from_millis(700))
+        }
+    }
+
+    pub fn released(&mut self) {
+        self.down = false;
+    }
 }
 
 impl Core {
     pub fn new(sv: Services) -> Self {
-        Core { sv, pinned: false, last_check: Instant::now() - Duration::from_secs(5), debug: std::env::var_os("EXILE_LENS_DEBUG").is_some() }
+        let long_ago = Instant::now() - Duration::from_secs(5);
+        Core { sv, pinned: false, last_check: long_ago, debug: std::env::var_os("EXILE_LENS_DEBUG").is_some(), typing: false, typing_end: long_ago, presses: Presses::default() }
+    }
+
+    /// Registers the price check key from the settings (at the start and when it is changed).
+    pub fn apply_hotkey(&mut self, shell: &mut dyn Shell) {
+        let wanted = lock(&self.sv.settings).hotkey.clone();
+        let (combo, bad) = match keys::parse(&wanted) {
+            Some(c) => (c, None),
+            None => (keys::parse_or_default(""), Some(format!("\"{wanted}\" is not a usable key, {} is used instead", keys::DEFAULT))),
+        };
+        let r = shell.set_hotkey(&combo);
+        eprintln!("[hotkey] {}: {}", combo.label(), match &r { Ok(how) => how.clone(), Err(e) => format!("not active: {e}") });
+        *lock(&HOTKEY) = match r {
+            Ok(how) => (combo.label(), how, bad),
+            Err(e) => (combo.label(), String::new(), Some(e)),
+        };
+        self.push_hotkey(shell);
+        shell.eval(&format!("window.el && el.sources({})", status(&self.sv)));
+    }
+
+    fn push_hotkey(&self, shell: &mut dyn Shell) {
+        let (label, how, err) = lock(&HOTKEY).clone();
+        shell.eval(&format!("window.el && el.hotkey({})", json!({"label": label, "how": how, "error": err})));
+    }
+
+    fn stop_typing(&mut self, shell: &mut dyn Shell) {
+        if self.typing {
+            self.typing = false;
+            self.typing_end = Instant::now();
+            shell.keyboard(false);
+        }
     }
 
     pub fn handle(&mut self, m: Ui, shell: &mut dyn Shell) {
@@ -253,8 +345,16 @@ impl Core {
     fn command(&mut self, v: Value, shell: &mut dyn Shell) {
         let sv = &self.sv;
         match v["cmd"].as_str().unwrap_or("") {
+            "key-up" => self.presses.released(),
             "price-check" | "price_check" => {
-                // one check at a time, and at most one per 450 ms (a held key repeats)
+                if !self.presses.accept(v["src"].as_str() == Some("key"), Instant::now()) {
+                    return;
+                }
+                // a field of the panel had the keyboard: give it back first, the copy shortcut
+                // must reach the game
+                self.stop_typing(shell);
+                let sv = &self.sv;
+                // one check at a time, and at most one per 450 ms
                 if *lock(&sv.busy) || self.last_check.elapsed() < Duration::from_millis(450) {
                     return;
                 }
@@ -289,8 +389,34 @@ impl Core {
             }
             "hide" => {
                 if !self.pinned || v["force"].as_bool().unwrap_or(false) {
+                    self.stop_typing(shell);
                     shell.hide();
                 }
+            }
+            // Esc pressed in the game while the panel is open: close it, unless it is pinned or
+            // the key just ended typing in one of the panel's own fields
+            "esc" => {
+                if !self.pinned && !self.typing && self.typing_end.elapsed() > Duration::from_millis(400) && shell.visible() {
+                    shell.hide();
+                }
+            }
+            "keyboard" => {
+                if v["on"].as_bool().unwrap_or(false) {
+                    if shell.visible() && !self.typing {
+                        self.typing = true;
+                        shell.keyboard(true);
+                    }
+                } else {
+                    self.stop_typing(shell);
+                }
+            }
+            "sources" => shell.eval(&format!("window.el && el.sources({})", status(sv))),
+            "sources-retry" => {
+                let sv = sv.clone();
+                std::thread::spawn(move || {
+                    refresh_shared(&sv.ninja);
+                    sv.send(json!({"cmd": "sources"}));
+                });
             }
             "loading" => {
                 shell.eval(&format!("el.loading({})", v["item"]));
@@ -298,6 +424,7 @@ impl Core {
             }
             "show" | "toggle" => {
                 if shell.visible() {
+                    self.stop_typing(shell);
                     shell.hide()
                 } else {
                     if let Some(v) = lock(&sv.last_result).clone() {
@@ -376,17 +503,35 @@ impl Core {
             "watch-set" => *lock(&sv.watch) = v["list"].as_array().cloned().unwrap_or_default(),
             "settings-get" => {
                 let s = lock(&sv.settings).clone();
-                shell.eval(&format!("el.settings({}, {})", json!(s), json!(lock(&sv.league).clone())));
+                shell.eval(&format!("el.settings({}, {}, {})", json!(s), json!(lock(&sv.league).clone()), json!(lock(&sv.leagues).clone())));
+                self.push_hotkey(shell);
+                shell.eval(&format!("window.el && el.sources({})", status(sv)));
                 shell.eval(&format!("el.about({})", json!({"version": env!("CARGO_PKG_VERSION"), "update": updater::state()})));
             }
             "settings-set" => {
                 if let Ok(ns) = serde_json::from_value::<config::Settings>(v["s"].clone()) {
                     config::save(&ns);
+                    trade::set_offers(&ns.offers);
+                    // other offers mean other prices: forget what was looked up before
+                    lock(&sv.cache).clear();
                     shell.place(&ns);
-                    if !ns.league.is_empty() {
-                        *lock(&sv.league) = ns.league.clone();
+                    // another league: its prices are loaded right away. Empty = the newest one.
+                    let league = if ns.league.is_empty() { lock(&sv.leagues).first().cloned().unwrap_or_else(|| lock(&sv.league).clone()) } else { ns.league.clone() };
+                    let league_changed = *lock(&sv.league) != league;
+                    if league_changed {
+                        *lock(&sv.league) = league.clone();
+                        lock(&sv.ninja).league = league;
+                        let sv2 = sv.clone();
+                        std::thread::spawn(move || {
+                            refresh_shared(&sv2.ninja);
+                            sv2.send(json!({"cmd": "sources"}));
+                        });
                     }
+                    let key_changed = lock(&sv.settings).hotkey != ns.hotkey;
                     *lock(&sv.settings) = ns;
+                    if key_changed {
+                        self.apply_hotkey(shell);
+                    }
                 }
             }
             "size" => shell.content_ratio(v["r"].as_f64().unwrap_or(0.0)),
@@ -429,8 +574,24 @@ impl Core {
                     let _ = sv.tx.send(Ui::Render(v));
                 }
             }
+            "log" if self.debug => eprintln!("[page] {}", v["text"].as_str().unwrap_or("")),
+            // test builds: run a line of script in the page (clicks for the automatic tests)
+            c if self.debug && c.starts_with("js:") => shell.eval(&c[3..]),
+            // test builds: change the key the way the settings page does
+            c if self.debug && c.starts_with("hotkey:") => {
+                let mut ns = lock(&sv.settings).clone();
+                ns.hotkey = c["hotkey:".len()..].to_string();
+                config::save(&ns);
+                *lock(&sv.settings) = ns;
+                self.apply_hotkey(shell);
+            }
             c if self.debug && c.starts_with("tab:") => shell.eval(&format!("state.tab={}; render()", json!(&c[4..]))),
-            "ui-ready" => eprintln!("[ui] page loaded, version {}", env!("CARGO_PKG_VERSION")),
+            "ui-ready" => {
+                eprintln!("[ui] page loaded, version {}", env!("CARGO_PKG_VERSION"));
+                self.push_hotkey(shell);
+                let big = lock(&sv.settings).large_ui;
+                shell.eval(&format!("window.el && el.big({big})"));
+            }
             // ---- build aware checks ----
             "build-get" => shell.eval(&format!("window.el && el.buildState({})", build::overview())),
             "build-import" => {
@@ -502,6 +663,11 @@ impl Core {
                     shell.eval(&format!("window.el && el.buildState({})", build::overview()));
                 }
             }
+            // ended from outside: leave without the "was quit on purpose" mark
+            "shutdown" => {
+                self.stop_typing(shell);
+                shell.quit()
+            }
             "quit" => {
                 // quit on purpose: the global shortcut must not start it again (see platform::main)
                 let _ = std::fs::write(config::dir().join("stopped"), "quit from the tray or panel\n");
@@ -510,6 +676,41 @@ impl Core {
             _ => {}
         }
     }
+}
+
+/// What the panel shows under "Status", and what "Copy diagnostics" puts on the clipboard. It
+/// holds no names, paths or keys, so it can be pasted into a bug report as it is.
+fn status(sv: &Services) -> Value {
+    let (key, how, key_err) = lock(&HOTKEY).clone();
+    let n = lock(&sv.ninja);
+    let ninja_err = lock(&NINJA_ERR).clone();
+    let uniques: usize = n.uniques.values().map(|v| v.len()).sum();
+    let ninja_ok = ninja_err.is_none() && !n.prices.is_empty();
+    let ninja_text = match (&ninja_err, n.prices.is_empty()) {
+        (Some(e), _) => format!("poe.ninja could not be reached: {e}"),
+        (None, true) => "poe.ninja prices are loading".to_string(),
+        (None, false) => format!("{} prices and {} uniques for {}", n.prices.len(), uniques, n.league),
+    };
+    let s = lock(&sv.settings);
+    let (trade_ok, trade_text) = if !s.live_trade { (true, "live search is turned off".to_string()) } else { sv.trade.state() };
+    let (input_ok, input_text) = platform::input_state();
+    let log = LOG_FOUND.load(SeqCst);
+    let lines = vec![
+        json!({"ok": key_err.is_none() && !how.is_empty(), "label": "Price check key", "text": match (&key_err, how.is_empty()) {
+            (Some(e), true) => e.clone(),
+            (Some(e), false) => format!("{key} is active ({how}). {e}"),
+            (None, _) => format!("{key} is active ({how})"),
+        }}),
+        json!({"ok": input_ok, "label": "Copy from the game", "text": input_text}),
+        json!({"ok": ninja_ok, "label": "Market prices", "text": ninja_text}),
+        json!({"ok": trade_ok, "label": "Live offers", "text": trade_text}),
+        json!({"ok": log, "label": "Game log", "text": if log { "found (read only)" } else { "not found: character and trade messages stay empty" }}),
+    ];
+    let mut text = format!("Exile Lens {}\nSystem: {}\nOffers: {}, league setting: {}\n", env!("CARGO_PKG_VERSION"), platform::describe(), s.offers, if s.league.is_empty() { "newest" } else { "fixed" });
+    for l in &lines {
+        text.push_str(&format!("{} {}: {}\n", if l["ok"].as_bool().unwrap_or(false) { "[ok]" } else { "[!!]" }, l["label"].as_str().unwrap_or(""), l["text"].as_str().unwrap_or("")));
+    }
+    json!({"lines": lines, "text": text, "ninja_ok": ninja_err.is_none(), "ninja_error": ninja_err, "league": n.league, "div_in_ex": n.div_in_ex})
 }
 
 /// Step 2 of a price check: show the item at once with everything known locally (rolls, tiers,
@@ -578,4 +779,47 @@ fn price_item(item: parser::Item, sv: &Services, t0: Instant) {
         t0.elapsed().as_millis(),
         if full.estimate.is_none() && !full.note.is_empty() { format!(" ({})", full.note) } else { String::new() }
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(t0: Instant, ms: u64) -> Instant {
+        t0 + Duration::from_millis(ms)
+    }
+
+    #[test]
+    fn held_key_is_one_check_when_the_release_is_reported() {
+        let (mut p, t0) = (Presses::default(), Instant::now());
+        assert!(p.accept(true, t0));
+        // key held for 5 s: a repeat every 40 ms after the repeat delay
+        let repeats = (600..5000).step_by(40).filter(|ms| p.accept(true, at(t0, *ms))).count();
+        assert_eq!(repeats, 0);
+        p.released();
+        // the next real press counts at once, however soon it comes
+        assert!(p.accept(true, at(t0, 5050)));
+        p.released();
+        assert!(p.accept(true, at(t0, 5200)));
+    }
+
+    #[test]
+    fn held_key_is_one_check_without_release_information() {
+        let (mut p, t0) = (Presses::default(), Instant::now());
+        assert!(p.accept(false, t0));
+        let repeats = (600..5000).step_by(40).filter(|ms| p.accept(false, at(t0, *ms))).count();
+        assert_eq!(repeats, 0);
+        // a new press after a pause counts
+        assert!(p.accept(false, at(t0, 5800)));
+        // two quick taps count as one on this path
+        assert!(!p.accept(false, at(t0, 6000)));
+    }
+
+    #[test]
+    fn a_lost_release_does_not_lock_the_key() {
+        let (mut p, t0) = (Presses::default(), Instant::now());
+        assert!(p.accept(true, t0));
+        assert!(!p.accept(true, at(t0, 1000)));
+        assert!(p.accept(true, at(t0, 4100)));
+    }
 }
